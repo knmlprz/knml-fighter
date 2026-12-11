@@ -1,5 +1,19 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Python
 venv/
 __pycache__/
+
+# .NET / IDE
+.vs/
+.idea/
+*.user
+bin/
+obj/
+
+# Wyniki treningu RL (logi TensorBoard, checkpointy Stable Baselines3)
+logs/
+checkpoints/
+*.zip
