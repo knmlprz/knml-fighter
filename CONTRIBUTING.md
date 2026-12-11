@@ -84,9 +84,9 @@ Większość z tego blokuje już [`.gitignore`](.gitignore), ale nie wszystko �
 
 ## 7. Commity
 
-- Opis po polsku, w trybie rozkazującym, mówiący co robi zmiana: „Dodaj blok postaci”, „Popraw kolizję ze ścianą”.
+- Opis po polsku, mówiący co robi zmiana.
 - Nie commitujemy rzeczy, które nie dotyczą tematu gałęzi.
 
 ## Pytania
 
-Wątpliwości → do PM (Krystian). Lepiej zapytać niż odkręcać.
+Wątpliwości → do PM. Lepiej zapytać niż odkręcać.
