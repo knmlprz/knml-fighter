@@ -1,0 +1,345 @@
+# Game Design Document — „Król Ławki” (tytuł roboczy)
+
+> Żywy dokument. Zawiera tylko **zaakceptowane** decyzje. Propozycje i niezamknięte tematy trafiają do sekcji „Otwarte pytania”.
+>
+> Ostatnia aktualizacja: 2026-11-01
+
+---
+
+## 1. Wizja
+
+**Tytuł roboczy:** Król Ławki (nazwa jeszcze nieustalona; roboczo też „Walki żulów”)
+
+**Koncept:**
+Bijatyka 2D 1v1, w której gracz walczy osiedlowym menelem przeciwko innemu menelowi sterowanemu przez bota RL. Gracz wspina się w rankingu osiedla („Król Ławki”), pokonując coraz trudniejszych rywali.
+
+**Cel projektu:**
+Zainteresowanie innych studentów i zachęcenie ich do dołączenia do koła.
+
+**Odbiorca i kontekst:**
+Osoba podchodząca do stoiska, bez wcześniejszego zapoznania się z grą.
+
+**Pierwsza wersja (v1):**
+Krótka sesja **2–4 minuty**, możliwa do rozegrania bez wcześniejszej znajomości gry.
+
+**Progresja:**
+Kolejni rywale są coraz trudniejsi (coraz mocniejszy bot).
+
+**Struktura sesji (drabinka):**
+Pierwsze walki są **jednorundowe**, a walka finałowa o tytuł Króla Ławki rozgrywana jest **do dwóch wygranych rund (best of 3)**. Dzięki temu sesja mieści się w 2–4 minutach, a napięcie rośnie na końcu.
+
+- **3 rywali:** rywal 1 (1 runda) → rywal 2 (1 runda) → finał z Królem Ławki (best of 3).
+- **Runda: 40 s.**
+- Łącznie z ekranami przejść ok. 2–4 min. Przegrana kończy sesję.
+
+---
+
+## 2. Core gameplay / mechaniki
+
+**Wszystkie wartości liczbowe w tej sekcji to punkt startowy do balansu.** Klatki liczone przy 60 FPS.
+
+### 2.1 Pętla rozgrywki
+
+Start → walka → KO lub koniec czasu → wynik.
+
+### 2.2 Ruch
+
+- **Chodzenie** w lewo/prawo, stała prędkość.
+- **Skok** — stały łuk, kierunek ustalany w momencie wybicia, bez sterowania w powietrzu.
+
+### 2.3 Ataki
+
+| Atak | Rola | Startup | Aktywne | Recovery | Obrażenia | Uwagi |
+|---|---|---|---|---|---|---|
+| **Lekki** („z liścia”) | szybki, bezpieczny | 4 kl. | 3 | 8 | 5 | krótki zasięg, przerywa ataki rywala |
+| **Mocny** („z dyni”) | ryzyko/nagroda | 12 | 4 | 20 | 14 | odrzut, łatwo go ukarać po pudle |
+| **Chwyt** („przez ławkę”) | łamie blok | 6 | 2 | 25 przy pudle | 10 | bardzo krótki zasięg, nie da się zablokować |
+
+**Trójkąt zależności:** atak pokonuje chwyt, blok pokonuje atak, chwyt pokonuje blok.
+
+**Ataki w powietrzu:** lekki i mocny działają także w skoku (ta sama lub jedna wspólna animacja, bez osobnych ruchów).
+
+### 2.4 Obrona — blok
+
+- Trzymany przycisk, postać stoi w miejscu.
+- Zablokowany cios zadaje **0 obrażeń**.
+- **Blockstun** ~8 kl. — blokujący nie może od razu kontratakować.
+- Blok nie działa w powietrzu.
+- Chwyt przebija blok.
+
+### 2.5 Promile (power-upy)
+
+- Butelki nie mają nazw — w grze to po prostu „butelka”.
+- Butelka pojawia się w losowym miejscu areny co ~10 s (losowanie z ustalonym seedem — determinizm).
+- Podniesienie trwa ~20 kl.; w tym czasie postać jest odsłonięta.
+- Poziom promili **0–3**, każdy poziom: **+15% obrażeń**.
+- **Koszt:** każdy poziom spowalnia chodzenie i wydłuża recovery ataków o kilka klatek (postać się „chwieje”).
+- Promile powoli spadają z czasem i **resetują się między rundami**.
+
+### 2.6 Zasady rundy i warunki wygranej
+
+- Każda postać ma pasek **HP** oraz poziom **promili**.
+- **KO:** HP rywala spada do 0 → wygrana rundy.
+- **Koniec czasu:** wygrywa postać z wyższym procentem HP.
+- **Remis HP:** wygrywa ten, kto zadał więcej obrażeń w rundzie. Przy dalszym remisie runda nie jest liczona i rozgrywana jest **dogrywka 15 s**.
+- Walki w drabince: jednorundowe; finał: best of 3 (patrz sekcja 1).
+
+### 2.7 Fizyka
+
+Własna, prosta i **deterministyczna** — bez fizyki rigidbody Godota.
+
+- **CharacterBody2D**, cała logika w `_physics_process`, stały tick **60 Hz**.
+- Ruch liczony w **klatkach** (prędkość = piksele na klatkę), nie w sekundach.
+- **Chodzenie:** stała prędkość, bez przyspieszania/hamowania; przejście całej areny ~2 s.
+- **Skok:** stały łuk, ~0,6 s w powietrzu, bez sterowania w powietrzu.
+- **Grawitacja:** jedna stała wartość dla wszystkich.
+- **Pushbox:** postacie nie mogą na siebie wejść, tylko się odpychają.
+- **Arena:** jeden ekran, ściany po bokach, bez przewijania kamery.
+- **Auto-obrót:** postać na ziemi zawsze zwrócona do rywala.
+- **Hitboxy/hurtboxy:** Area2D włączane tylko w aktywnych klatkach ataku.
+- **Odrzut:** stała wartość dla każdego ataku; mocny cios odpycha wyraźnie.
+- **Hitstun:** lekki ~12 kl., mocny ~20 kl.
+
+**Odłożone do v2:** hitstop, combo, juggle w powietrzu, kucanie i ataki dolne/górne.
+
+## 3. Postacie i arena
+
+### 3.1 Postacie — jedna mechanika, różne wyglądy
+
+Wszystkie postacie (gracz i rywale) mają **identyczne statystyki i zestaw ruchów**. Rywale różnią się wyłącznie:
+- wyglądem (sprite'y / paleta / dodatki),
+- imieniem i tekstami (przed walką, po wygranej, po przegranej),
+- **checkpointem bota** (poziomem wytrenowania).
+
+Uzasadnienie: jedna polityka bota działa po obu stronach ekranu (obserwacje lustrzane); przegrana gracza wynika z tego, że bot jest mądrzejszy, a nie silniejszy; grafik pracuje na jednym szkielecie animacji.
+
+**Statystyki (wspólne):**
+- **HP: 100**
+- prędkość chodzenia, skok, ataki, blok — zgodnie z sekcją 2.
+
+### 3.2 Obsada
+
+Projektuje graficzka. Role do obsadzenia:
+
+| Rola | Bot | Postać |
+|---|---|---|
+| Gracz | — | _do zaprojektowania_ |
+| Rywal 1 | wczesny checkpoint | _do zaprojektowania_ |
+| Rywal 2 | średni checkpoint | _do zaprojektowania_ |
+| Finał — Król Ławki | najlepszy checkpoint | _do zaprojektowania_ |
+
+### 3.3 Arena
+
+**Odwzorowanie prawdziwego miejsca:** plac przed neoklasycystycznym budynkiem w parku obok politechniki (zdjęcie referencyjne w materiałach zespołu).
+
+Elementy sceny ze zdjęcia:
+- **tło:** symetryczny, jasny budynek z pilastrami, rzędami wysokich okien i attyką z balustradą na dachu,
+- **plan środkowy:** biały taras z tralkową balustradą biegnący przez całą szerokość, schody po bokach,
+- **boki:** ciemne drzewa parku,
+- **podłoga areny:** płaski, ciemny plac z płyt przed tarasem — na nim toczy się walka,
+- naturalne krawędzie areny po bokach (np. słupki balustrady / schody) jako tło dla niewidzialnych ścian.
+
+**Pora dnia:** stała przez całą grę, bez zmian kolorystyki tła między walkami.
+
+Zasady techniczne areny (zgodnie z sekcją 2.7): jeden ekran, płaska podłoga, ściany po bokach, bez platform, symetryczne pozycje startowe. Elementy tła nie wchodzą w interakcję z postaciami.
+
+## 4. Sterowanie i UI
+
+Język interfejsu: **polski** (patrz sekcja 8). Cel: osoba podchodząca pierwszy raz zaczyna grać w kilka sekund, bez tłumaczenia.
+
+### 4.1 Klawiatura
+
+| Akcja | Klawisz |
+|---|---|
+| Chodzenie | A / D |
+| Skok | W |
+| Lekki | J |
+| Mocny | K |
+| Chwyt | L |
+| Blok | Shift (trzymany) |
+
+Klawisz S nie ma przypisanej akcji w v1 (brak kucania).
+
+### 4.2 Pad (układ Xbox; PlayStation analogicznie)
+
+| Akcja | Przycisk |
+|---|---|
+| Chodzenie | lewy drążek lub krzyżak ← → |
+| Skok | drążek/krzyżak ↑ **oraz** A |
+| Lekki | X |
+| Mocny | Y |
+| Chwyt | B |
+| Blok | RB lub LB (trzymany) |
+
+### 4.3 Zasady techniczne wejścia
+
+- **Wspólna warstwa wejścia dla gracza i bota** — bot „naciska” te same wirtualne przyciski, przez ten sam kod. Gwarantuje uczciwość i ułatwia integrację z RL.
+- **Bufor wejścia ~5 klatek** — przycisk wciśnięty tuż przed końcem animacji wykona się zaraz po niej.
+- **Ataki mają priorytet nad ruchem.** Przy jednoczesnym wciśnięciu kilku ataków: chwyt > mocny > lekki.
+- **Brak zmiany klawiszy** w v1.
+
+### 4.4 HUD (podczas walki)
+
+- **Góra:** paski HP (gracz po lewej, rywal po prawej) z imionami.
+- **Pod paskami HP:** poziom promili jako 0–3 ikonki butelek.
+- **Środek góry:** timer 40 s.
+- **W finale:** znaczniki wygranych rund pod timerem.
+- **Róg ekranu:** postęp w drabince („Rywal 2/3”).
+- **Dół ekranu:** stała ściągawka sterowania, dopasowana do urządzenia (klawiatura: „A/D ruch · W skok · J lekki · K mocny · L chwyt · Shift blok”; na padzie odpowiednie ikony).
+
+### 4.5 Przepływ ekranów
+
+1. **Attract** — w pętli walka bot vs bot, napis „Naciśnij dowolny przycisk”.
+2. **Sterowanie** — 5 s, rysunek klawiatury i pada, do pominięcia dowolnym przyciskiem.
+3. **Intro rywala** — portret, imię, jeden tekst (~3 s).
+4. **Walka** — odliczanie „3, 2, 1, Walcz!”.
+5. **Koniec rundy** — „KO!” lub „Czas!”, zwycięzca.
+6. **Między walkami** — drabinka z postępem (~3 s).
+7. **Koniec sesji** — wynik („Doszedłeś do rywala 2/3” / „Zostałeś Królem Ławki!”) + **zaproszenie do koła z kodem QR** (prowadzi do https://knml.edu.pl/) + opcja **„Zagraj ponownie”**.
+8. Bez wyboru „Zagraj ponownie” — po ~15 s powrót do attract.
+
+W MVP (sekcja 9.1) ekran attract zastępuje prosty ekran startowy „Kliknij, aby wystartować”.
+
+### 4.6 Dodatkowe zasady
+
+- **Brak menu i pauzy** — dowolny przycisk na attract od razu rozpoczyna sesję.
+- **Timeout bezczynności:** 30 s bez wejścia w trakcie walki → powrót do attract.
+- **Ukryty reset dla obsługi:** przytrzymanie Esc przez 3 s → natychmiastowy powrót do attract.
+
+## 5. Grafika i audio
+
+_Do uzupełnienia._
+
+## 6. Interfejs dla RL
+
+### 6.1 Przeciwnik w treningu — trening etapowy
+
+1. **Worek treningowy** — przeciwnik stoi lub porusza się prosto. Weryfikacja, czy obserwacje, akcje i nagroda działają. (laptopy)
+2. **Boty skryptowane** — kilka prostych przeciwników w GDScript (np. losowy, agresor, blokujący, uciekający), losowanych do walk. Służą też jako benchmark postępu. (laptopy)
+3. **Self-play z pulą przeciwników** — bot walczy z zamrożonymi wcześniejszymi wersjami siebie oraz okazjonalnie z botami skryptowanymi. (serwer koła)
+
+Checkpointy z self-play mogą posłużyć jako kolejni, coraz trudniejsi rywale w grze.
+
+### 6.2 Obserwacje, akcje, nagroda
+
+_Do uzupełnienia._
+
+## 7. Wymagania wobec gry (wersja na stoisko)
+
+Zespół tworzy wyłącznie grę. Organizacja stoiska (sprzęt, obsługa, materiały) jest poza zakresem projektu.
+
+### 7.1 Platforma i uruchamianie
+
+- Gra działa na **laptopie z klawiaturą**, opcjonalnie z **padem**.
+- **Windows i Linux** — eksport na obie platformy.
+- **Łatwe uruchomienie** — bez instalacji i konfiguracji.
+- **Działa w pełni offline** — nie wymaga Wi-Fi ani internetu.
+
+### 7.2 Czytelność wizualna
+
+- **Duże postacie** — ok. **1/5 wysokości ekranu**.
+- **Wysoki kontrast** postaci z tłem (arena jest nocna i ciemna — postacie muszą się wyraźnie odcinać).
+- **Duże czcionki** w UI.
+
+### 7.3 Statystyki sesji
+
+Gra zapisuje lokalnie i **anonimowo** (bez danych osobowych):
+- liczbę rozegranych sesji,
+- do którego rywala doszli gracze,
+- ile razy ktoś został Królem Ławki.
+
+Zastosowanie: ocena trudności bota oraz materiał do social mediów koła.
+
+> Uwaga do przekazania organizatorom stoiska: na komputerze z Windows wyłączyć „Klawisze trwałe” (5× Shift wywołuje okienko systemowe, a Shift to blok).
+
+## 8. Tech stack i architektura
+
+| Obszar | Decyzja |
+|---|---|
+| Silnik | **Godot 4.7.2, wersja .NET** — ta sama wersja u wszystkich |
+| Język logiki gry | **GDScript** |
+| Język gry (UI, teksty) | **polski** |
+| Most gra ↔ RL | **Godot RL Agents** (plugin w Godocie + `pip install godot-rl`) |
+| Trening | **Python + Stable Baselines3** |
+| Model na stoisku | eksport do **ONNX**, uruchamiany wewnątrz gry |
+| Sprzęt do treningu | na początku **własne laptopy** (nauka), docelowo **serwer koła** |
+
+**Zasady wersji silnika:**
+- Cały projekt na **4.7.x .NET**; **bez przejścia na 4.8**, nawet po jej stabilnym wydaniu.
+- Poprawki w obrębie 4.7 (np. 4.7.3) dopuszczalne tylko **u wszystkich naraz** i po sprawdzeniu, że projekt działa.
+- W M0 potwierdzić działanie Godot RL Agents na 4.7.2; plan B: 4.6.3.
+
+**Uwagi:**
+- Wersja .NET jest potrzebna wyłącznie do uruchamiania modelu ONNX w grze (kod C# jest gotowy w pluginie). Nikt nie pisze w C#; trening odbywa się w Pythonie.
+- Wsparcie ONNX w Godot RL Agents jest oznaczone jako eksperymentalne — sprawdzić wcześnie.
+
+**Architektura:**
+
+```
+[Gra w Godocie]  <— Godot RL Agents —>  [Python: Stable Baselines3]
+  trening: headless, speedup, wiele instancji        |
+  stoisko: gracz vs model ONNX  <—— eksport ——  [wytrenowany model]
+```
+
+## 9. Kamienie milowe i MVP
+
+Termin: stoisko za ok. 4 miesiące (od listopada 2026). Plan określa **kolejność** prac, bez szczegółowego harmonogramu.
+
+### 9.1 MVP
+
+Najmniejsza wersja gry, która spełnia cel projektu:
+
+1. **Ekran startowy** z napisem „Kliknij, aby wystartować” — bez wyboru postaci; gracz potwierdza gotowość i od razu zaczyna walkę.
+2. **Przeciwnik to wytrenowany bot RL**, który potrafi sprawić trudność przeciętnemu graczowi.
+3. **Drabinka:**
+   - walka 1 — prosty bot (1 runda),
+   - walka 2 — trudniejszy bot (1 runda),
+   - walka 3 — najmocniejszy bot, do dwóch wygranych.
+4. **Ekran końcowy:** wynik gry, **kod QR** do koła (https://knml.edu.pl/) i możliwość **zagrania ponownie**.
+
+Zakres mechanik i UI w MVP:
+- ruch, skok, 3 ataki (lekki, mocny, chwyt), blok,
+- HP, KO, timer,
+- bot w grze (model ONNX),
+- prosty HUD, ekran startowy, ekran końcowy z QR.
+
+**Poza MVP** (rozwinięcie po jego ukończeniu): promile, ataki w powietrzu, ekran attract z walką botów, ekran sterowania, intro rywali, teksty i portrety postaci, pełna grafika wszystkich postaci, statystyki sesji, dźwięk, dogrywka przy remisie.
+
+### 9.2 Kolejność prac
+
+Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szkice postaci) i nie czeka na kod.
+
+| Kolejność | Kamień | Zakres | Gotowe, gdy… |
+|---|---|---|---|
+| **M0** | Setup | Godot .NET w jednej wersji, repo, środowisko Pythona, przykład Godot RL Agents uruchomiony u każdego | przykład i trening działają u wszystkich |
+| **M1** | Prototyp walki | postacie jako prostokąty: ruch, skok, 3 ataki, blok, HP, KO, timer, wspólna warstwa wejścia; przeciwnik: worek treningowy | da się rozegrać pełną rundę na klawiaturze |
+| **M2** | Środowisko RL + test ONNX | obserwacje, akcje, nagroda (sekcja 6), headless, speedup, reset z seedem; etap 1 treningu; eksport prostego bota do ONNX i uruchomienie w grze | bot uczy się trafiać worek, a model ONNX działa w grze |
+| **M3** | Boty skryptowane | boty skryptowane, etap 2 treningu, metryki win rate | bot wyraźnie wygrywa z botami skryptowanymi |
+| **M4** | **MVP** | bot ONNX w grze, drabinka 3 walk, prosty HUD, ekran startowy, ekran końcowy z QR i „zagraj ponownie”, pierwsza grafika | osoba spoza zespołu gra bez tłumaczenia i bot sprawia jej trudność |
+| **M5** | Self-play | pula checkpointów na serwerze koła, wybór 3 poziomów rywali, kalibracja opóźnienia reakcji | każdy kolejny rywal wyraźnie wygrywa z poprzednim |
+| **M6** | Rozwinięcie | elementy „poza MVP” (patrz 9.1) | — |
+| **M7** | Wersja finalna | zamrożenie funkcji, eksport Windows + Linux, testy na różnych laptopach, balans trudności | gra gotowa na stoisko |
+
+**Zależności i ryzyka:**
+- M2 wymaga zaakceptowanej sekcji 6 (kontrakt gra ↔ ML) — domknąć ją przed końcem M1.
+- Test ONNX w M2 to najważniejszy punkt kontrolny ryzyka technicznego (wsparcie eksperymentalne).
+- Jeśli self-play (M5) się nie powiedzie, rywalami zostają checkpointy z etapu 2 — MVP pozostaje kompletne.
+
+---
+
+## 10. Log decyzji
+
+| Data | Decyzja |
+|---|---|
+| 2026-11-01 | Wstępny projekt GDD |
+| 2026-11-01 | Godot 4.7.2 .NET; QR → https://knml.edu.pl/; stała pora dnia; butelki bez nazw |
+
+## 11. Otwarte pytania
+
+- [ ] Ostateczna nazwa gry
+- [ ] Obsada: wygląd, imiona i teksty postaci (graficzka)
+- [ ] Czy na arenie pojawia się ławka (nawiązanie do tytułu) jako element tła
+- [ ] Ton humoru — ustalić granice (karykatura vs realizm), skonsultować z opiekunem koła
+- [ ] Filary designu (propozycja: zrozumiałe w 10 s / śmieszne od pierwszej chwili / bot jest gwiazdą / trenowalne)
+- [ ] Sterowanie przeciwnikiem przez zamrożony model w self-play — do zbadania technicznie
+- [ ] Kto odpowiada za integrację Godot RL Agents

@@ -1,6 +1,6 @@
 ﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2012
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tutorial", "Tutorial.csproj", "{4638909C-7499-4DCB-818D-362874DAD257}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KnmlFighter", "KnmlFighter.csproj", "{4638909C-7499-4DCB-818D-362874DAD257}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

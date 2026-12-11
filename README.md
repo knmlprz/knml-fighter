@@ -90,14 +90,8 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Zasady pracy z branchami (Git Workflow)
+## 3. Zasady pracy z repozytorium
 
-* **Gałąź `main`** przechowuje wyłącznie stabilną, przetestowaną i budującą się wersję projektu — **nie pushujemy zmian bezpośrednio na `main`**.
-* **Nowe zadania i poprawki** realizujemy na osobnych branchach tworzonych zawsze z aktualnego `main`:
-  * `feat/krotki-opis` — nowa funkcjonalność (np. `feat/ruch-gracza`, `feat/srodowisko-rl`)
-  * `fix/krotki-opis` — poprawka błędu (np. `fix/kolizje-areny`)
-  * `docs/krotki-opis` — zmiany w dokumentacji
-* **Łączenie zmian (Pull Request):**
-  1. Wypchnij swój branch na GitHuba (`git push -u origin nazwa-brancha`).
-  2. Otwórz **Pull Request** do gałęzi `main`.
-  3. Poproś inną osobę z zespołu o krótkie **code review** i sprawdzenie, czy projekt po zmianach poprawnie się buduje przed wykonaniem merge'a.
+Gałęzie, Pull Requesty, review i to, czego nie wrzucamy do repo, opisuje [CONTRIBUTING.md](CONTRIBUTING.md). **Przeczytaj przed pierwszym PR-em.**
+
+Najważniejsze: `main` zawsze działa, nic nie pushujemy bezpośrednio na `main`, każdy PR przechodzi review z uruchomieniem projektu.
