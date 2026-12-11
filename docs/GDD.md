@@ -2,7 +2,7 @@
 
 > Żywy dokument. Zawiera tylko **zaakceptowane** decyzje. Propozycje i niezamknięte tematy trafiają do sekcji „Otwarte pytania”.
 >
-> Ostatnia aktualizacja: 2026-11-01
+> Ostatnia aktualizacja: 2026-12-11
 
 ---
 
@@ -220,9 +220,96 @@ _Do uzupełnienia._
 
 Checkpointy z self-play mogą posłużyć jako kolejni, coraz trudniejsi rywale w grze.
 
-### 6.2 Obserwacje, akcje, nagroda
+### 6.2 Obserwacje i akcje (kontrakt gra ↔ ML)
 
-_Do uzupełnienia._
+**Wersja kontraktu: 1.** Każda zmiana kolejności lub liczby obserwacji albo akcji to nowa wersja kontraktu i wymaga ponownego treningu (stare modele ONNX przestają pasować). Zmiana wartości stałych nie zmienia rozmiaru wektora, ale też wymaga ponownego treningu.
+
+#### 6.2.1 Założenia
+
+- **Kontroler:** `AIController2D` (Godot RL Agents) jako dziecko postaci sterowanej przez bota. W self-play (M5) taki sam kontroler steruje drugą postacią; obserwacje liczone są zawsze z perspektywy postaci, którą steruje.
+- **Bot steruje wyłącznie przez wspólną warstwę wejścia** (sekcja 4.3) — te same 7 wirtualnych przycisków co gracz: `lewo`, `prawo`, `skok`, `lekki`, `mocny`, `chwyt`, `blok`. Tłumaczenie akcji na przyciski robi kontroler, nie kod postaci.
+- **Decyzje co 4 klatki** (`ACTION_REPEAT = 4`, 15 decyzji/s przy ticku 60 Hz). Obserwacje są zbierane po kroku fizyki w klatce decyzji. Opóźnienie reakcji bota (kalibrowane w M5) to osobny mechanizm, nie część kontraktu.
+- **Lustrzenie według strony rywala:** `s = +1`, gdy `rywal.x >= ja.x`, w przeciwnym razie `s = -1`. Wszystkie wielkości poziome są mnożone przez `s`, więc „przód” zawsze oznacza kierunek do rywala. Jedna polityka działa po obu stronach areny.
+  - `s` to **nie** to samo co zwrot postaci: auto-obrót działa tylko na ziemi (2.7), więc po przeskoczeniu rywala postać w powietrzu patrzy od niego. Dlatego zwrot jest osobną obserwacją.
+- **Oś Y:** w Godocie rośnie w dół. W obserwacjach wartości dodatnie oznaczają „wyżej” / „w górę”.
+- **Pola v1 od początku:** promile, butelka i stan „podnoszenie” są w wektorze już w MVP (wypełnione zerami), żeby po dodaniu promili w M6 nie zmieniał się rozmiar wejścia modelu.
+
+#### 6.2.2 Stałe
+
+Zdefiniowane w **jednym miejscu w kodzie gry** i używane zarówno przez mechanikę, jak i przez obserwacje. Obserwacje nie mogą mieć własnych kopii tych wartości.
+
+| Stała | Znaczenie |
+|---|---|
+| `ARENA_W` | odległość między wewnętrznymi krawędziami ścian (px) |
+| `PUSH_W` | szerokość pushboxa postaci (px) |
+| `JUMP_H` | maksymalna wysokość skoku (px) |
+| `MAX_VX` | największa prędkość pozioma postaci — chodzenie lub odrzut, która większa (px/kl.) |
+| `MAX_VY` | prędkość pionowa w chwili wybicia (px/kl.) |
+| `HP_MAX` | 100 (sekcja 3.1) |
+| `ROUND_T` | 40 s (sekcja 1) |
+| `FRAMES_N` | 30 — normalizacja liczby klatek stanu |
+| `PROMILE_MAX` | 3 (sekcja 2.5) |
+
+#### 6.2.3 Obserwacje (`get_obs()`)
+
+Płaski wektor **48 liczb** `float`, w kolejności poniżej. Wszystkie wartości są przycinane (`clamp`) do podanego zakresu.
+
+**Pozycja (0–3)**
+
+| Indeks | Nazwa | Wzór | Zakres |
+|---|---|---|---|
+| 0 | `dystans` | `(abs(rywal.x - ja.x) - PUSH_W) / (ARENA_W - PUSH_W)`; `0` = pushboxy się stykają | `[0, 1]` |
+| 1 | `dy_rywal` | `(ja.y - rywal.y) / JUMP_H`; dodatnie = rywal wyżej | `[-1, 1]` |
+| 2 | `sciana_przod` | odległość mojego pushboxa od ściany w kierunku `s` / `(ARENA_W - PUSH_W)` | `[0, 1]` |
+| 3 | `sciana_tyl` | odległość mojego pushboxa od ściany w kierunku `-s` / `(ARENA_W - PUSH_W)` | `[0, 1]` |
+
+**Postać — ten sam układ 20 pól dla mnie (4–23) i dla rywala (24–43)**
+
+| Przesunięcie | Nazwa | Wzór | Zakres |
+|---|---|---|---|
+| +0 | `hp` | `hp / HP_MAX` | `[0, 1]` |
+| +1 | `na_ziemi` | `is_on_floor()` | `{0, 1}` |
+| +2 | `vx` | `velocity.x * s / MAX_VX`; dodatnie = w stronę rywala (dla rywala: w moją stronę to wartości ujemne) | `[-1, 1]` |
+| +3 | `vy` | `-velocity.y / MAX_VY`; dodatnie = w górę | `[-1, 1]` |
+| +4 | `zwrot_do_rywala` | `1`, gdy postać patrzy w stronę przeciwnika, inaczej `0` | `{0, 1}` |
+| +5 … +13 | `stan` (one-hot, 9) | `idle_ruch`, `w_powietrzu` (bez ataku), `startup`, `active`, `recovery`, `hitstun`, `blockstun`, `blok`, `podnoszenie` (v1, w MVP zawsze `0`) | `{0, 1}` |
+| +14 … +17 | `atak` (one-hot, 4) | `brak`, `lekki`, `mocny`, `chwyt` — wykonywany atak w stanach `startup`/`active`/`recovery`, w pozostałych `brak` | `{0, 1}` |
+| +18 | `klatki_stanu` | klatki do końca bieżącego stanu / `FRAMES_N`; `0` dla stanów bez czasu trwania (`idle_ruch`, `w_powietrzu`, `blok`) | `[0, 1]` |
+| +19 | `promile` | `promile / PROMILE_MAX` (w MVP `0`) | `[0, 1]` |
+
+Dla rywala (24–43) wielkości poziome też są mnożone przez **moje** `s`, a `zwrot_do_rywala` oznacza, czy rywal patrzy na mnie.
+
+Atak w powietrzu (2.3) jest kodowany jako `na_ziemi = 0` oraz stan `startup`/`active`/`recovery` — stan `w_powietrzu` oznacza tylko skok bez ataku.
+
+**Runda i butelka (44–47)**
+
+| Indeks | Nazwa | Wzór | Zakres |
+|---|---|---|---|
+| 44 | `czas` | pozostały czas rundy / `ROUND_T` (dogrywka 15 s też liczona względem `ROUND_T`) | `[0, 1]` |
+| 45 | `butelka` | butelka jest na arenie (w MVP `0`) | `{0, 1}` |
+| 46 | `butelka_dx` | `(butelka.x - ja.x) * s / ARENA_W` (w MVP `0`) | `[-1, 1]` |
+| 47 | `butelka_dy` | `(ja.y - butelka.y) / JUMP_H` (w MVP `0`) | `[-1, 1]` |
+
+#### 6.2.4 Akcje (`get_action_space()` / `set_action()`)
+
+Cztery niezależne akcje dyskretne (w SB3: `MultiDiscrete([3, 2, 4, 2])`):
+
+| Akcja | Wartości | Przyciski | Jak długo |
+|---|---|---|---|
+| `ruch` | `0` brak, `1` przód, `2` tył | przód = `prawo` przy `s = +1`, `lewo` przy `s = -1`; tył odwrotnie | trzymany przez całą decyzję (4 kl.) |
+| `skok` | `0` brak, `1` skok | `skok` | **jedno wciśnięcie** w pierwszej klatce decyzji |
+| `atak` | `0` brak, `1` lekki, `2` mocny, `3` chwyt | `lekki` / `mocny` / `chwyt` | **jedno wciśnięcie** w pierwszej klatce decyzji |
+| `blok` | `0` brak, `1` blok | `blok` | trzymany przez całą decyzję (4 kl.) |
+
+Zasady:
+- Jedna akcja `atak` wyklucza jednoczesne wciśnięcie kilku ataków, więc priorytet z 4.3 (`chwyt > mocny > lekki`) nie jest potrzebny po stronie bota.
+- **Priorytety przy kilku akcjach w jednej decyzji:** atak > blok > skok > ruch. Atak ma pierwszeństwo przed ruchem (4.3) i przed blokiem; blok oznacza stanie w miejscu (2.4), więc wyklucza skok i ruch.
+- Wciśnięcia `skok` i ataków przechodzą przez **bufor wejścia ~5 kl.** (4.3) — tak samo jak u gracza. Wciśnięcie w trakcie recovery wykona się zaraz po nim.
+- Akcje niemożliwe w danym stanie (np. blok w powietrzu, atak w hitstunie) są **ignorowane przez grę**, tak jak u gracza. Polityka nie dostaje maski akcji.
+
+### 6.3 Nagroda i koniec epizodu
+
+_Do uzupełnienia — osobny task, przed końcem M1 (wymagane do M2)._
 
 ## 7. Wymagania wobec gry (wersja na stoisko)
 
@@ -333,6 +420,7 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 |---|---|
 | 2026-11-01 | Wstępny projekt GDD |
 | 2026-11-01 | Godot 4.7.2 .NET; QR → https://knml.edu.pl/; stała pora dnia; butelki bez nazw |
+| 2026-12-11 | Kontrakt gra ↔ ML, wersja 1 (6.2): 48 obserwacji lustrzanych względem strony rywala, akcje `MultiDiscrete([3, 2, 4, 2])` przez wirtualne przyciski, decyzja co 4 kl. Na podstawie propozycji Sebastiana. Nagroda wydzielona do 6.3. |
 
 ## 11. Otwarte pytania
 
