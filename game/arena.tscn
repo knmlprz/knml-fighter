@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://dubnrf2k4u0ev"]
+
+[ext_resource type="Script" uid="uid://dwlgkov1n530b" path="res://game/arena.gd" id="1_444vf"]
+[ext_resource type="PackedScene" uid="uid://ve1fn34emx4g" path="res://game/postac.tscn" id="1_ubfh8"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_horgm"]
+size = Vector2(1176, 80)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kc7js"]
+size = Vector2(60, 648)
+
+[node name="Arena" type="Node2D" unique_id=7770875]
+script = ExtResource("1_444vf")
+
+[node name="Podloga" type="StaticBody2D" parent="." unique_id=214818050]
+position = Vector2(576, 608)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Podloga" unique_id=114373690]
+position = Vector2(12, 0)
+shape = SubResource("RectangleShape2D_horgm")
+
+[node name="ColorRect" type="ColorRect" parent="Podloga" unique_id=851959684]
+offset_left = -576.0
+offset_top = -40.0
+offset_right = 599.0
+offset_bottom = 40.0
+color = Color(0, 0, 0.08627451, 1)
+
+[node name="ScianaLewa" type="StaticBody2D" parent="." unique_id=1488136561]
+position = Vector2(30, 324)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ScianaLewa" unique_id=1885688236]
+shape = SubResource("RectangleShape2D_kc7js")
+
+[node name="ColorRect" type="ColorRect" parent="ScianaLewa" unique_id=549222010]
+offset_left = -30.0
+offset_top = -324.0
+offset_right = 30.0
+offset_bottom = 324.0
+color = Color(0, 0, 0.08627451, 1)
+
+[node name="ScianaPrawa" type="StaticBody2D" parent="." unique_id=1142623881]
+position = Vector2(1146, 324)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ScianaPrawa" unique_id=260862929]
+shape = SubResource("RectangleShape2D_kc7js")
+
+[node name="ColorRect" type="ColorRect" parent="ScianaPrawa" unique_id=173460833]
+offset_left = -30.0
+offset_top = -324.0
+offset_right = 30.0
+offset_bottom = 324.0
+color = Color(0, 0, 0.08627451, 1)
+
+[node name="Gracz" parent="." unique_id=1461894493 instance=ExtResource("1_ubfh8")]
+position = Vector2(320, 508)
+
+[node name="Rywal" parent="." unique_id=1332618423 instance=ExtResource("1_ubfh8")]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(832, 508)
+steruje_bot = true

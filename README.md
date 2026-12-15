@@ -80,7 +80,22 @@ pip install -r requirements.txt
 2. W górnym menu sprawdź **Projekt -> Ustawienia projektu... -> Wtyczki** — upewnij się, że wtyczka **GodotRLAgents** jest zaznaczona jako **Włączona**.
 3. Kliknij ikonę **młotka** (*Buduj* / *Build*) w prawym górnym rogu edytora, aby skompilować solucję C# (panel **MSBuild** powinien zakończyć budowanie bez błędów).
 
-### Krok 3: Uruchomienie treningu RL (opcjonalnie)
+### Krok 3: Uruchomienie gry
+
+Wciśnij **F5** (przycisk *Play*). Startuje scena `game/arena.tscn`: zielony prostokąt to gracz, czerwony to przeciwnik (na razie skryptowany „worek treningowy”, który chodzi w lewo/prawo i skacze).
+
+Sterowanie (zgodnie z GDD, sekcja 4.1):
+
+| Akcja | Klawisz |
+|---|---|
+| Chodzenie | A / D |
+| Skok | W |
+| Lekki / mocny atak / chwyt | J / K / L |
+| Blok | Shift (trzymany) |
+
+> Stan prototypu (M1): działa chodzenie, skok bez sterowania w powietrzu, auto-obrót do rywala i pushbox. Przyciski ataków i bloku są już odczytywane, ale nie mają jeszcze żadnego efektu.
+
+### Krok 4: Uruchomienie treningu RL (opcjonalnie)
 
 1. W terminalu z aktywnym `(venv)` uruchom serwer treningowy:
    ```bash
@@ -90,7 +105,18 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Zasady pracy z repozytorium
+## 3. Struktura repozytorium
+
+| Ścieżka | Zawartość |
+|---|---|
+| `game/` | sceny i skrypty gry (GDScript): `arena.tscn` — scena startowa, `postac.tscn` — postać (gracz i rywal) |
+| `training/` | skrypty treningu RL w Pythonie (na razie puste) |
+| `addons/godot_rl_agents/` | wtyczka Godot RL Agents — kod zewnętrzny, nie zmieniamy |
+| `docs/GDD.md` | Game Design Document — zaakceptowane decyzje projektowe |
+
+---
+
+## 4. Zasady pracy z repozytorium
 
 Gałęzie, Pull Requesty, review i to, czego nie wrzucamy do repo, opisuje [CONTRIBUTING.md](CONTRIBUTING.md). **Przeczytaj przed pierwszym PR-em.**
 
