@@ -6,6 +6,7 @@
 size = Vector2(60, 120)
 
 [node name="Postac" type="CharacterBody2D" unique_id=1461894493]
+collision_layer = 2
 script = ExtResource("1_b8xb4")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1567462181]
