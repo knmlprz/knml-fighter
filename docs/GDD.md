@@ -81,7 +81,7 @@ Start → walka → KO lub koniec czasu → wynik.
 - Każda postać ma pasek **HP** oraz poziom **promili**.
 - **KO:** HP rywala spada do 0 → wygrana rundy.
 - **Koniec czasu:** wygrywa postać z wyższym procentem HP.
-- **Remis HP:** wygrywa ten, kto zadał więcej obrażeń w rundzie. Przy dalszym remisie runda nie jest liczona i rozgrywana jest **dogrywka 15 s**.
+- **Remis HP:** runda nie jest liczona i rozgrywana jest **dogrywka 15 s**.
 - Walki w drabince: jednorundowe; finał: best of 3 (patrz sekcja 1).
 
 ### 2.7 Fizyka
@@ -215,7 +215,7 @@ _Do uzupełnienia._
 ### 6.1 Przeciwnik w treningu — trening etapowy
 
 1. **Worek treningowy** — przeciwnik stoi lub porusza się prosto. Weryfikacja, czy obserwacje, akcje i nagroda działają. (laptopy)
-2. **Boty skryptowane** — kilka prostych przeciwników w GDScript (np. losowy, agresor, blokujący, uciekający), losowanych do walk. Służą też jako benchmark postępu. (laptopy)
+2. **Boty skryptowane** — kilka prostych przeciwników w GDScript (np. losowy, agresor, blokujący, uciekający), losowanych do walk. Służą też jako benchmark postępu. Test ewaluacyjny (6.3.3) wymaga dodatkowo bota chwytającego i jednego bota, który nie bierze udziału w treningu. (laptopy)
 3. **Self-play z pulą przeciwników** — bot walczy z zamrożonymi wcześniejszymi wersjami siebie oraz okazjonalnie z botami skryptowanymi. (serwer koła)
 
 Checkpointy z self-play mogą posłużyć jako kolejni, coraz trudniejsi rywale w grze.
@@ -309,7 +309,69 @@ Zasady:
 
 ### 6.3 Nagroda i koniec epizodu
 
-_Do uzupełnienia — osobny task, przed końcem M1 (wymagane do M2)._
+**Wersja nagrody: 1.** Zmiana nagrody nie zmienia rozmiaru obserwacji ani akcji (modele ONNX nadal pasują do gry), ale wyniki treningów można porównywać tylko w obrębie jednej wersji nagrody. Numer wersji zapisujemy przy każdym checkpoincie.
+
+#### 6.3.1 Epizod
+
+- **Epizod = jedna runda.** Kończy się KO albo końcem czasu (2.6). W finale best of 3 każda runda to osobny epizod.
+- Koniec rundy to zwykły koniec epizodu (`done = true`), także przy końcu czasu: pozostały czas jest w obserwacjach (indeks 44), więc to stan końcowy gry, a nie ucięcie epizodu z zewnątrz.
+- **`reset_after` w `AIController2D`** jest liczone w **klatkach fizyki**, a nie w decyzjach. Domyślne 1000 kl. ucięłoby rundę po ~17 s, dlatego ustawiamy je powyżej najdłuższej rundy (np. 4000 kl. = 40 s + dogrywka + zapas). Koniec epizodu zgłaszamy tylko przez `done`.
+- **Remis w treningu:** gdy HP obu postaci są równe na koniec czasu (2.6), epizod kończy się bez dogrywki z wynikiem „remis”. Czy trening ma rozgrywać dogrywkę, ustalamy przy dodaniu jej do gry (M6).
+
+#### 6.3.2 Nagroda startowa
+
+Nagroda jest liczona w grze (`get_reward()`), co klatkę dodawana do `reward` kontrolera i odczytywana raz na decyzję (synchronizacja zeruje ją po odczycie), więc decyzja dostaje sumę z 4 klatek.
+
+| Składnik | Kiedy | Wartość |
+|---|---|---|
+| Obrażenia | w każdej klatce | `(zadane − otrzymane) / HP_MAX` |
+| Wygrana rundy | koniec epizodu (KO lub czas) | `+W_WIN` = **+1** |
+| Przegrana rundy | koniec epizodu (KO lub czas) | `−W_WIN` = **−1** |
+| Remis | koniec epizodu | **0** |
+
+- Liczą się obrażenia faktycznie odjęte od HP: zablokowany cios daje 0 (2.4), a promile zwiększają nagrodę razem z obrażeniami (2.5).
+- Zakres sumy za epizod: około `[−2, 2]`. Wygrana przez KO daje za obrażenia od `0` do `+1` (zadane 100 minus otrzymane) oraz `+1` bonusu, więc bonus waży tyle co cały pasek HP.
+- Nagroda jest symetryczna: w self-play nagroda jednej strony to minus nagroda drugiej (poza remisem, gdzie obie dostają 0).
+- **Celowo pomijamy na start** nagrody pomocnicze (za zbliżanie się, za próbę ataku, za podniesienie butelki). Każda z nich daje własny exploit: bot uczy się podchodzić bez bicia, machać w powietrze albo zbierać butelki zamiast walczyć. Dokładamy je tylko po wykryciu konkretnego problemu (6.3.4).
+- `W_WIN` i ewentualne współczynniki z 6.3.4 trzymamy w tym samym miejscu co stałe z 6.2.2.
+
+#### 6.3.3 Możliwe exploity i ich wykrywanie
+
+Bot wybierze najprostszy sposób na nagrodę, także nudny dla gracza. Poniższe zachowania sprawdzamy w **teście ewaluacyjnym** po każdym etapie treningu (6.1) i przed wyborem checkpointu do gry:
+
+- po **200 rund** z ustalonymi seedami przeciw każdemu botowi skryptowemu i każdemu checkpointowi z puli,
+- metryki liczy skrypt w Pythonie z obserwacji (wszystkie potrzebne pola są w 6.2.3) oraz z wyniku rundy; gra nie musi wysyłać nic dodatkowego,
+- przekroczenie progu to **alarm**: oglądamy powtórki kilku rund, zanim cokolwiek zmienimy. Progi są punktem startowym, do korekty po pierwszych treningach.
+
+| # | Exploit | Jak wygląda | Metryka w teście | Próg alarmu |
+|---|---|---|---|---|
+| E1 | **Ucieczka do końca czasu** | bot zdobywa przewagę HP, potem ucieka pod ścianę lub skacze w kółko do końca rundy | udział wygranych na czas wśród wszystkich wygranych; średni `dystans` w ostatnich 10 s rundy, gdy bot prowadzi; udział czasu z `sciana_tyl < 0,05` | > 50% wygranych na czas **i** średni dystans przy prowadzeniu > 0,5 |
+| E2 | **Ciągły blok** | bot stoi w bloku i kontruje tylko po zablokowaniu albo czeka na koniec czasu | udział decyzji z `blok = 1`; win rate przeciw botowi „chwytającemu” (skryptowy, używa głównie chwytu) | blok > 40% decyzji **lub** win rate z chwytającym wyraźnie niższy niż z pozostałymi |
+| E3 | **Wspólna bierność (self-play)** | obie wersje bota unikają walki, rundy kończą się remisem lub minimalną różnicą HP | udział remisów; udział rund, w których łącznie zadano < 20 obrażeń | remisy > 10% **lub** rundy bez walki > 10% |
+| E4 | **Ciągłe skakanie** | bot prawie nie stoi na ziemi (w powietrzu nie można blokować, ale trudno go też trafić) | udział klatek z `na_ziemi = 0` | > 50% |
+| E5 | **Spam jednego ataku** | wygrywa z botami skryptowanymi jednym ciosem (np. samym lekkim), który człowiek szybko rozpracuje | udział najczęstszego ataku wśród wszystkich ataków; win rate przeciw botowi blokującemu | jeden atak > 80% ataków |
+| E6 | **Dopasowanie do jednego rywala** | wykorzystuje lukę konkretnego bota skryptowanego lub checkpointu, a z innymi przegrywa | win rate osobno dla każdego przeciwnika, w tym bota skryptowego **nieużywanego w treningu** | różnica > 30 punktów procentowych między rywalami z treningu a rywalem spoza treningu |
+| E7 | **Błąd gry** | bot znajduje błąd mechaniki: wyjście poza arenę, przejście przez rywala, nieskończony stun, trafienie przez ścianę | niezmienniki sprawdzane w każdej klatce testu: pozycja w granicach areny, pushboxy się nie nakładają, spadek HP rywala = obrażenia zgłoszone w nagrodzie, stan `hitstun` nie dłuższy niż hitstun ataku | każde naruszenie |
+
+Uwaga do E7: przy obecnych klatkach (2.3) lekki cios trafiający **ostatnią** aktywną klatką daje atakującemu przewagę ok. +4 kl., czyli tyle co startup lekkiego. Kolejny lekki może więc trafić dokładnie w klatce wyjścia z hitstunu, co grozi nieprzerwaną serią przy ścianie (gdzie odrzut nie rozsuwa postaci). Sprawdzić w M1, zanim bot to znajdzie.
+
+Ostateczny test „nudy” to gra ludzi przeciw botowi (kryterium M4); metryki z tabeli mają wychwycić problemy wcześniej i taniej.
+
+#### 6.3.4 Reakcje na wykryte exploity
+
+Nie włączamy ich na start. Po alarmie zmieniamy **jedną rzecz naraz**, podnosimy wersję nagrody (jeśli zmienia się nagroda) i powtarzamy test.
+
+| Exploit | Pierwsza reakcja | Kolejna, jeśli nie pomoże |
+|---|---|---|
+| E1 | bonus za wygraną na czas mniejszy niż za KO (np. `+0,5` zamiast `+1`; przegrana nadal `−1`) | mała kara za każdą decyzję (np. `−0,0005`, łącznie do ok. `−0,3` za rundę), żeby opłacało się skończyć walkę wcześniej |
+| E2 | więcej bota chwytającego w losowaniu przeciwników (zmiana treningu, nie nagrody) | kara za remis i wygraną na czas jak w E1/E3 |
+| E3 | kara za remis dla obu stron (np. `−0,5`) | kara czasowa jak w E1 |
+| E4 | więcej przeciwników karzących skoki (np. bot, który bije mocnym w lądującego) | korekta mechaniki (dłuższe lądowanie), a nie nagrody |
+| E5 | więcej bota blokującego w losowaniu przeciwników | — |
+| E6 | szersza pula przeciwników, częstsze losowanie botów skryptowych w self-play (6.1, etap 3) | — |
+| E7 | poprawka gry (błąd zgłaszamy jako issue), ponowny trening od ostatniego checkpointu sprzed wykorzystania błędu | — |
+
+Zasada: najpierw zmieniamy **przeciwników**, potem **nagrodę**. Nowi przeciwnicy naprawiają przyczynę, a dodatkowe składniki nagrody mogą tworzyć kolejne exploity.
 
 ## 7. Wymagania wobec gry (wersja na stoisko)
 
@@ -421,6 +483,8 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 | 2026-11-01 | Wstępny projekt GDD |
 | 2026-11-01 | Godot 4.7.2 .NET; QR → https://knml.edu.pl/; stała pora dnia; butelki bez nazw |
 | 2026-12-11 | Kontrakt gra ↔ ML, wersja 1 (6.2): 48 obserwacji lustrzanych względem strony rywala, akcje `MultiDiscrete([3, 2, 4, 2])` przez wirtualne przyciski, decyzja co 4 kl. Na podstawie propozycji Sebastiana. Nagroda wydzielona do 6.3. |
+| 2026-12-15 | Nagroda, wersja 1 (6.3): epizod = runda, nagroda za różnicę obrażeń i ±1 za wynik rundy, bez nagród pomocniczych; test ewaluacyjny z progami alarmu dla exploitów E1–E7; najpierw zmiana przeciwników, potem nagrody. |
+| 2026-12-15 | 2.6: usunięte rozstrzyganie remisu HP przez zadane obrażenia (przy starcie ze 100 HP i braku leczenia równe HP oznacza równe obrażenia); remis HP od razu daje dogrywkę. |
 
 ## 11. Otwarte pytania
 
