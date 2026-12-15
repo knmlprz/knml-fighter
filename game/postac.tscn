@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://ve1fn34emx4g"]
+
+[ext_resource type="Script" uid="uid://c1pworexbgxr8" path="res://game/postac.gd" id="1_b8xb4"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ubobc"]
+size = Vector2(60, 120)
+
+[node name="Postac" type="CharacterBody2D" unique_id=1461894493]
+script = ExtResource("1_b8xb4")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1567462181]
+shape = SubResource("RectangleShape2D_ubobc")
+
+[node name="Cialo" type="ColorRect" parent="." unique_id=1706078903]
+offset_left = -30.0
+offset_top = -60.0
+offset_right = 30.0
+offset_bottom = 60.0
+color = Color(0.17254902, 0.67058825, 0.1764706, 1)
+
+[node name="Oko" type="ColorRect" parent="Cialo" unique_id=1359933179]
+layout_mode = 0
+offset_top = 10.0
+offset_right = 10.0
+offset_bottom = 20.0
