@@ -1,9 +1,13 @@
 extends CharacterBody2D
 
 @export var steruje_bot: bool = false
-@export var predkosc: float = 280.0
-@export var sila_skoku: float = -680.0
-@export var grawitacja: float = 1200.0
+# Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
+# Chodzenie: środek postaci przebywa arenę (1032 - 60 = 972 px) w ~121 kl. ≈ 2 s.
+@export var predkosc: float = 8.0
+# Skok: 37 klatek w powietrzu ≈ 0,62 s, wysokość 18 + 17 + … + 1 = 171 px (wyżej niż postać, 120 px).
+@export var sila_skoku: float = -18.0
+# Przyrost prędkości pionowej na klatkę (px/kl.²)
+@export var grawitacja: float = 1.0
 
 var przycisk_lewo: bool = false
 var przycisk_prawo: bool = false
@@ -24,6 +28,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		_czytaj_klawiature()
 
+	# Logika ruchu liczy w px/kl.; velocity i move_and_slide są w px/s, więc przeliczamy tam i z powrotem
+	var klatki_na_s: float = Engine.physics_ticks_per_second
+	velocity /= klatki_na_s
+
 	var ruch_x: float = 0.0
 	if przycisk_lewo:
 		ruch_x -= 1.0
@@ -42,8 +50,9 @@ func _physics_process(delta: float) -> void:
 			velocity.x = predkosc_w_powietrzu_x
 		else:
 			velocity.x = ruch_x * predkosc
-		velocity.y += grawitacja * delta
+		velocity.y += grawitacja
 
+	velocity *= klatki_na_s
 	_zablokuj_wejscie_w_rywala()
 	move_and_slide()
 	_aktualizuj_zwrot_na_ziemi()
@@ -69,6 +78,10 @@ func _aktualizuj_bota(delta: float) -> void:
 	przycisk_blok = false
 
 func _aktualizuj_zwrot_na_ziemi() -> void:
+	# Auto-obrót tylko na ziemi (GDD 2.7): w powietrzu postać zachowuje zwrot z chwili wybicia
+	if not is_on_floor():
+		return
+
 	var rywal := _znajdz_rywala()
 	if rywal != null:
 		zwrot = 1 if rywal.global_position.x >= global_position.x else -1
@@ -101,8 +114,12 @@ func _zablokuj_wejscie_w_rywala() -> void:
 	if dy >= 120.0:
 		return
 
+	# Postacie nie zderzają się ze sobą fizycznie (osobna warstwa kolizji), więc to jedyne,
+	# co je rozdziela: także gdy jedna spada na drugą, zostaje zepchnięta w bok.
 	if abs(dx) < min_odleglosc_x:
 		var znak: float = 1.0 if dx >= 0.0 else -1.0
 		var nadmiar: float = (min_odleglosc_x - abs(dx)) * 0.5
-		global_position.x -= znak * nadmiar
-		rywal.global_position.x += znak * nadmiar
+		# Rywal zatrzymuje się na ścianie; czego nie dało się mu oddać, odsuwa ta postać
+		var kolizja := rywal.move_and_collide(Vector2(znak * nadmiar, 0.0))
+		var niedopchniete: float = kolizja.get_remainder().x if kolizja != null else 0.0
+		move_and_collide(Vector2(-znak * nadmiar - niedopchniete, 0.0))
