@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dwlgkov1n530b" path="res://game/arena.gd" id="1_444vf"]
 [ext_resource type="PackedScene" uid="uid://ve1fn34emx4g" path="res://game/postac.tscn" id="1_ubfh8"]
+[ext_resource type="PackedScene" path="res://game/hud.tscn" id="3_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_horgm"]
 size = Vector2(1176, 80)
@@ -54,8 +55,12 @@ color = Color(0, 0, 0.08627451, 1)
 
 [node name="Gracz" parent="." unique_id=1461894493 instance=ExtResource("1_ubfh8")]
 position = Vector2(320, 508)
+imie = "Gracz"
 
 [node name="Rywal" parent="." unique_id=1332618423 instance=ExtResource("1_ubfh8")]
 modulate = Color(1, 0, 0, 1)
 position = Vector2(832, 508)
+imie = "Rywal"
 steruje_bot = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]
