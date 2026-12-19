@@ -19,6 +19,8 @@ signal otrzymano_obrazenia(ilosc: int)
 
 @export var imie: String = "Postać"
 @export var steruje_bot: bool = false
+# Seed losowości bota skryptowego (GDD 2.7: losowość tylko z ustalonym seedem)
+@export var ziarno_bota: int = 1
 # Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
 # Chodzenie: środek postaci przebywa arenę (1032 - 60 = 972 px) w ~121 kl. ≈ 2 s.
 @export var predkosc: float = 8.0
@@ -39,7 +41,8 @@ var przycisk_chwyt: bool = false
 var przycisk_blok: bool = false
 
 var zwrot: int = 1
-var czas_bota: float = 0.0
+# Bot skryptowy (game/bot_skryptowy.gd), tworzony przy pierwszym użyciu
+var _bot = null
 var w_powietrzu_blokada_ruchu: bool = false
 var predkosc_w_powietrzu_x: float = 0.0
 
@@ -79,7 +82,7 @@ func ustaw_debug_walki(wlaczony: bool) -> void:
 		cialo.modulate = Color(1.0, 1.0, 1.0)
 	queue_redraw()
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if not sterowanie_aktywne:
 		_wyzeruj_przyciski()
 		_wyczysc_bufory()
@@ -90,7 +93,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if steruje_bot:
-		_aktualizuj_bota(delta)
+		_aktualizuj_bota()
 	else:
 		_czytaj_klawiature()
 
@@ -392,7 +395,8 @@ func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
 	global_position = pozycja_startowa
 	velocity = Vector2.ZERO
 	hp = HP_MAX
-	czas_bota = 0.0
+	if _bot != null:
+		_bot.resetuj()
 	w_powietrzu_blokada_ruchu = false
 	predkosc_w_powietrzu_x = 0.0
 	odrzut_klatki_x = 0.0
@@ -428,16 +432,12 @@ func _czytaj_klawiature() -> void:
 	przycisk_chwyt = Input.is_action_just_pressed("chwyt")
 	przycisk_blok = Input.is_action_pressed("blok")
 
-func _aktualizuj_bota(delta: float) -> void:
-	czas_bota += delta
-	var faza: float = fmod(czas_bota, 2.4)
-	przycisk_lewo = faza >= 1.2 and faza < 2.1
-	przycisk_prawo = faza < 0.9
-	przycisk_skok = faza > 0.95 and faza < 1.05
-	przycisk_lekki = false
-	przycisk_mocny = false
-	przycisk_chwyt = false
-	przycisk_blok = false
+func _aktualizuj_bota() -> void:
+	# Bot ustawia te same wirtualne przyciski co klawiatura (GDD 4.3). load() zamiast preload,
+	# bo bot_skryptowy.gd sam wczytuje postac.gd — tak unikamy cyklicznego ładowania skryptów.
+	if _bot == null:
+		_bot = load("res://game/bot_skryptowy.gd").new(ziarno_bota)
+	_bot.steruj(self)
 
 func _aktualizuj_zwrot_na_ziemi() -> void:
 	if not is_on_floor():
