@@ -20,8 +20,11 @@ signal otrzymano_obrazenia(ilosc: int)
 @export var imie: String = "Postać"
 @export var steruje_bot: bool = false
 # Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
+# Chodzenie: środek postaci przebywa arenę (1032 - 60 = 972 px) w ~121 kl. ≈ 2 s.
 @export var predkosc: float = 8.0
+# Skok: 37 klatek w powietrzu ≈ 0,62 s, wysokość 18 + 17 + … + 1 = 171 px (wyżej niż postać, 120 px).
 @export var sila_skoku: float = -18.0
+# Przyrost prędkości pionowej na klatkę (px/kl.²)
 @export var grawitacja: float = 1.0
 
 var hp: int = HP_MAX
@@ -46,6 +49,8 @@ var aktywny_atak: String = ""
 var licznik_fazy: int = 0
 var trafiono_w_biezacym_ataku: bool = false
 var odrzut_klatki_x: float = 0.0
+# Numer klatki fizyki, w której ta postać skończyła swój krok — do symetrycznego rozstrzygania trafień
+var ostatnia_klatka_fizyki: int = -1
 
 # Bufor wejścia: { "akcja": String, "klatki": int }
 var bufor_ataku: Dictionary = {"akcja": "", "klatki": 0}
@@ -53,10 +58,25 @@ var bufor_skok_klatki: int = 0
 
 @onready var _hitbox: Area2D = get_node_or_null("HitboxAtaku")
 @onready var _hitbox_shape: CollisionShape2D = get_node_or_null("HitboxAtaku/CollisionShape2D")
-@onready var _hurtbox: Area2D = get_node_or_null("Hurtbox")
+@onready var _hurtbox: Area2D = get_node_or_null("HurtBox")
+@onready var _hurtbox_shape: CollisionShape2D = get_node_or_null("HurtBox/CollisionShape2D")
+
+# Rysowanie hitboxów i kolor fazy; domyślnie z WalkaConfig, przełączane w grze (arena, F1)
+var debug_walki: bool = WalkaConfig.DEBUG_RYSUJ_HITBOXY
 
 func _ready() -> void:
+	# Kształt z postac.tscn jest wspólny dla wszystkich instancji sceny — bez kopii zmiana
+	# rozmiaru hitboxa u jednej postaci zmieniałaby go też u drugiej.
+	if _hitbox_shape != null and _hitbox_shape.shape != null:
+		_hitbox_shape.shape = _hitbox_shape.shape.duplicate()
 	_ustaw_hitbox_aktywny(false, "")
+	queue_redraw()
+
+func ustaw_debug_walki(wlaczony: bool) -> void:
+	debug_walki = wlaczony
+	var cialo := get_node_or_null("Cialo") as ColorRect
+	if cialo != null and not wlaczony:
+		cialo.modulate = Color(1.0, 1.0, 1.0)
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
@@ -66,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		_zakoncz_atak_do_idle()
 		velocity = Vector2.ZERO
 		queue_redraw()
+		_zglos_koniec_klatki()
 		return
 
 	if steruje_bot:
@@ -92,15 +113,14 @@ func _physics_process(delta: float) -> void:
 	if na_ziemi:
 		w_powietrzu_blokada_ruchu = false
 		if w_stunie:
-			velocity.x = move_toward(velocity.x, 0.0, 1.5)
+			# Odrzut (GDD 2.7): prędkość w stunie to wyłącznie bieżący odrzut, bez sumowania
+			# z prędkością z poprzedniej klatki — inaczej mocny cios przesuwał rywala o ~580 px.
+			velocity.x = odrzut_klatki_x
+			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, 2.0)
 		elif stan_walki == StanWalki.BLOK or w_ataku:
 			velocity.x = 0.0
 		else:
 			velocity.x = ruch_x * predkosc
-
-		if odrzut_klatki_x != 0.0:
-			velocity.x += odrzut_klatki_x
-			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, 2.0)
 
 		if not w_ataku and not w_stunie and stan_walki != StanWalki.BLOK and bufor_skok_klatki > 0:
 			velocity.y = sila_skoku
@@ -121,8 +141,12 @@ func _physics_process(delta: float) -> void:
 	_zablokuj_wejscie_w_rywala()
 	move_and_slide()
 	_aktualizuj_zwrot_na_ziemi()
+	# Hitbox włączony tylko w aktywnych klatkach (GDD 2.7), ustawiany po ruchu i auto-obrocie,
+	# żeby jego położenie odpowiadało końcowej pozycji postaci w tej klatce.
+	_ustaw_hitbox_aktywny(stan_walki == StanWalki.ACTIVE, aktywny_atak)
 	_odswiez_kolor_debug()
 	queue_redraw()
+	_zglos_koniec_klatki()
 
 func _aktualizuj_bufory() -> void:
 	if bufor_skok_klatki > 0:
@@ -152,51 +176,49 @@ func _aktualizuj_bufory() -> void:
 		if nowy_prio >= obecny_prio:
 			bufor_ataku = {"akcja": wcisniety_atak, "klatki": WalkaConfig.BUFOR_WEJSCIA_KL}
 
+# Fazy ataku (GDD 2.3): faza o długości N trwa dokładnie N klatek. Przejście do następnej fazy
+# dzieje się na początku klatki, więc stan_walki w danej klatce to zawsze faza, w której ta klatka
+# się liczy. Przykład lekkiego (4/3/8): wciśnięcie w kl. 0 → startup 0–3, aktywne 4–6,
+# recovery 7–14, w kl. 15 postać może działać.
 func _krok_maszyny_walki() -> void:
+	# 1. Zakończona faza → następna
+	if _jest_w_fazie() and licznik_fazy <= 0:
+		_przejdz_do_nastepnej_fazy()
+
+	# 2. Stany swobodne: start zbuforowanego ataku albo blok / ruch / powietrze
+	if not _jest_w_fazie():
+		if not _sprobuj_rozpoczac_zbuforowany_atak():
+			if is_on_floor() and przycisk_blok:
+				stan_walki = StanWalki.BLOK
+			elif is_on_floor():
+				stan_walki = StanWalki.IDLE_RUCH
+			else:
+				stan_walki = StanWalki.W_POWIETRZU
+
+	# 3. Bieżąca klatka fazy. Hitbox ustawia _physics_process po ruchu, a trafienie
+	# rozstrzyga _rozstrzygnij_trafienia() po kroku obu postaci.
+	if _jest_w_fazie():
+		licznik_fazy -= 1
+
+func _jest_w_fazie() -> bool:
+	return stan_walki in [
+		StanWalki.STARTUP, StanWalki.ACTIVE, StanWalki.RECOVERY,
+		StanWalki.HITSTUN, StanWalki.BLOCKSTUN,
+	]
+
+func _przejdz_do_nastepnej_fazy() -> void:
 	match stan_walki:
-		StanWalki.HITSTUN, StanWalki.BLOCKSTUN:
-			_ustaw_hitbox_aktywny(false, "")
-			licznik_fazy -= 1
-			if licznik_fazy <= 0:
-				stan_walki = StanWalki.IDLE_RUCH if is_on_floor() else StanWalki.W_POWIETRZU
-			return
-
 		StanWalki.STARTUP:
-			_ustaw_hitbox_aktywny(false, aktywny_atak)
-			licznik_fazy -= 1
-			if licznik_fazy <= 0:
-				stan_walki = StanWalki.ACTIVE
-				licznik_fazy = WalkaConfig.ATAKI[aktywny_atak]["active"]
-				_ustaw_hitbox_aktywny(true, aktywny_atak)
-			return
-
+			stan_walki = StanWalki.ACTIVE
+			licznik_fazy = WalkaConfig.ATAKI[aktywny_atak]["active"]
 		StanWalki.ACTIVE:
-			_ustaw_hitbox_aktywny(true, aktywny_atak)
-			_sprawdz_trafienie_hitboxa()
-			licznik_fazy -= 1
-			if licznik_fazy <= 0:
-				_ustaw_hitbox_aktywny(false, aktywny_atak)
-				stan_walki = StanWalki.RECOVERY
-				licznik_fazy = _pobierz_recovery_dla_ataku(aktywny_atak)
-			return
-
+			stan_walki = StanWalki.RECOVERY
+			licznik_fazy = _pobierz_recovery_dla_ataku(aktywny_atak)
 		StanWalki.RECOVERY:
-			_ustaw_hitbox_aktywny(false, aktywny_atak)
-			licznik_fazy -= 1
-			if licznik_fazy <= 0:
-				_zakoncz_atak_do_idle()
-				_sprobuj_rozpoczac_zbuforowany_atak()
-			return
-
-		_:
-			_ustaw_hitbox_aktywny(false, "")
-			if not _sprobuj_rozpoczac_zbuforowany_atak():
-				if is_on_floor() and przycisk_blok:
-					stan_walki = StanWalki.BLOK
-				elif is_on_floor():
-					stan_walki = StanWalki.IDLE_RUCH
-				else:
-					stan_walki = StanWalki.W_POWIETRZU
+			_zakoncz_atak_do_idle()
+		StanWalki.HITSTUN, StanWalki.BLOCKSTUN:
+			odrzut_klatki_x = 0.0
+			_zakoncz_atak_do_idle()
 
 func _sprobuj_rozpoczac_zbuforowany_atak() -> bool:
 	var kandydat: String = bufor_ataku["akcja"]
@@ -241,32 +263,55 @@ func _ustaw_hitbox_aktywny(aktywny: bool, nazwa_ataku: String) -> void:
 		var rect := _hitbox_shape.shape as RectangleShape2D
 		if rect != null:
 			rect.size = Vector2(cfg["zasieg_x"], cfg["wysokosc"])
-		_hitbox.position = Vector2(zwrot * (cfg["zasieg_x"] * 0.5 + 24.0), -cfg["wysokosc"] * 0.5)
+		_hitbox.position = Vector2(zwrot * (cfg["zasieg_x"] * 0.5 + WalkaConfig.HITBOX_ODSUNIECIE_X), -cfg["wysokosc"] * 0.5)
 
-func _sprawdz_trafienie_hitboxa() -> void:
-	if trafiono_w_biezacym_ataku or _hitbox == null:
-		return
-	var rywal := _znajdz_rywala()
-	if rywal == null:
-		return
+# Symetria trafień (GDD 4.3): trafienia rozstrzyga ta postać, która jako druga skończy krok
+# w danej klatce — najpierw wykrywa trafienia obu stron, dopiero potem je nakłada. Dzięki temu
+# kolejność postaci w drzewie sceny nie daje przewagi, a jednoczesne trafienia to wymiana ciosów.
+func _zglos_koniec_klatki() -> void:
+	ostatnia_klatka_fizyki = Engine.get_physics_frames()
+	var rywal = _znajdz_rywala()
+	if rywal != null and rywal.ostatnia_klatka_fizyki == ostatnia_klatka_fizyki:
+		_rozstrzygnij_trafienia(rywal)
 
-	var trafiony: bool = false
-	for area in _hitbox.get_overlapping_areas():
-		if area.get_parent() == rywal:
-			trafiony = true
-			break
+func _rozstrzygnij_trafienia(rywal) -> void:
+	var moj_atak: String = _wykryj_trafienie(rywal)
+	var atak_rywala: String = rywal._wykryj_trafienie(self)
+	var moj_kierunek: int = zwrot
+	var kierunek_rywala: int = rywal.zwrot
 
-	if not trafiony:
-		# Fallback na wypadek prostego testu bez kolizji Area2D rywala
-		var cfg: Dictionary = WalkaConfig.ATAKI[aktywny_atak]
-		var dx: float = (rywal.global_position.x - global_position.x) * zwrot
-		var dy: float = abs(rywal.global_position.y - global_position.y)
-		if dx >= 0.0 and dx <= cfg["zasieg_x"] + 48.0 and dy <= cfg["wysokosc"] + 24.0:
-			trafiony = true
-
-	if trafiony:
+	if moj_atak != "":
 		trafiono_w_biezacym_ataku = true
-		rywal._przyjmij_cios(aktywny_atak, zwrot)
+	if atak_rywala != "":
+		rywal.trafiono_w_biezacym_ataku = true
+
+	if moj_atak != "":
+		rywal._przyjmij_cios(moj_atak, moj_kierunek)
+	if atak_rywala != "":
+		_przyjmij_cios(atak_rywala, kierunek_rywala)
+
+# Zwraca nazwę ataku, który w tej klatce trafia cel, albo "" — niczego nie zmienia.
+func _wykryj_trafienie(cel) -> String:
+	if stan_walki != StanWalki.ACTIVE or aktywny_atak == "" or trafiono_w_biezacym_ataku:
+		return ""
+	if _hitbox_shape == null or cel == null or cel._hurtbox_shape == null:
+		return ""
+
+	# Trafienie = przecięcie kształtu HitboxAtaku z kształtem HurtBox rywala (GDD 2.7).
+	# Liczone wprost z geometrii obu Area2D, a nie z get_overlapping_areas(): lista nakładań
+	# odświeża się dopiero po kroku fizyki, więc spóźniałaby się o klatkę.
+	var hitbox: Rect2 = _prostokat_globalny(_hitbox_shape)
+	var hurtbox: Rect2 = _prostokat_globalny(cel._hurtbox_shape)
+	if hitbox.has_area() and hitbox.intersects(hurtbox):
+		return aktywny_atak
+	return ""
+
+func _prostokat_globalny(ksztalt: CollisionShape2D) -> Rect2:
+	var prostokat := ksztalt.shape as RectangleShape2D
+	if prostokat == null:
+		return Rect2()
+	var rozmiar: Vector2 = prostokat.size * ksztalt.global_scale.abs()
+	return Rect2(ksztalt.global_position - rozmiar * 0.5, rozmiar)
 
 func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> void:
 	if hp <= 0:
@@ -286,6 +331,10 @@ func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> void:
 		return
 
 	zadaj_obrazenia(cfg["obrazenia"])
+	# Trafienie przerywa własny atak (GDD 2.3: lekki przerywa ataki rywala)
+	aktywny_atak = ""
+	trafiono_w_biezacym_ataku = false
+	_ustaw_hitbox_aktywny(false, "")
 	stan_walki = StanWalki.HITSTUN
 	licznik_fazy = cfg["hitstun"]
 	odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * 0.04)
@@ -294,7 +343,7 @@ func _odswiez_kolor_debug() -> void:
 	var cialo := get_node_or_null("Cialo") as ColorRect
 	if cialo == null:
 		return
-	if not WalkaConfig.DEBUG_RYSUJ_HITBOXY:
+	if not debug_walki:
 		return
 	match stan_walki:
 		StanWalki.STARTUP:
@@ -311,16 +360,19 @@ func _odswiez_kolor_debug() -> void:
 			cialo.modulate = Color(1.0, 1.0, 1.0)
 
 func _draw() -> void:
-	if not WalkaConfig.DEBUG_RYSUJ_HITBOXY:
+	if not debug_walki:
 		return
-	if stan_walki == StanWalki.ACTIVE and aktywny_atak != "":
-		var cfg: Dictionary = WalkaConfig.ATAKI[aktywny_atak]
-		var rect := Rect2(
-			Vector2(zwrot * 24.0 if zwrot == 1 else -24.0 - cfg["zasieg_x"], -cfg["wysokosc"]),
-			Vector2(cfg["zasieg_x"], cfg["wysokosc"])
-		)
+	# Rysujemy dokładnie te kształty, którymi liczone są trafienia
+	if _hurtbox_shape != null:
+		draw_rect(_prostokat_lokalny(_hurtbox_shape), Color(0.2, 1.0, 0.3, 0.9), false, 1.0)
+	if stan_walki == StanWalki.ACTIVE and _hitbox_shape != null:
+		var rect: Rect2 = _prostokat_lokalny(_hitbox_shape)
 		draw_rect(rect, Color(1.0, 0.15, 0.15, 0.35), true)
 		draw_rect(rect, Color(1.0, 0.15, 0.15, 0.95), false, 2.0)
+
+func _prostokat_lokalny(ksztalt: CollisionShape2D) -> Rect2:
+	var globalny: Rect2 = _prostokat_globalny(ksztalt)
+	return Rect2(to_local(globalny.position), globalny.size)
 
 func zadaj_obrazenia(ilosc: int) -> int:
 	if ilosc <= 0 or hp <= 0:
