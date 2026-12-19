@@ -5,6 +5,10 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ubobc"]
 size = Vector2(60, 120)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_horgm"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kc7js"]
+
 [node name="Postac" type="CharacterBody2D" unique_id=1461894493]
 collision_layer = 2
 script = ExtResource("1_b8xb4")
@@ -24,3 +28,14 @@ layout_mode = 0
 offset_top = 10.0
 offset_right = 10.0
 offset_bottom = 20.0
+
+[node name="HitboxAtaku" type="Area2D" parent="." unique_id=442888191]
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxAtaku" unique_id=168337026]
+shape = SubResource("RectangleShape2D_horgm")
+
+[node name="HurtBox" type="Area2D" parent="." unique_id=1260621778]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox" unique_id=426949482]
+shape = SubResource("RectangleShape2D_kc7js")
