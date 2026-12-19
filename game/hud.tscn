@@ -1,0 +1,292 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://game/hud.gd" id="1_hudgd"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tlo_paska"]
+bg_color = Color(0.1, 0.1, 0.14, 0.92)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.88, 0.9, 0.95, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_gracza"]
+bg_color = Color(0.18, 0.78, 0.28, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0, 0, 0, 0)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_rywala"]
+bg_color = Color(0.88, 0.22, 0.22, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0, 0, 0, 0)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_timer"]
+bg_color = Color(0.08, 0.09, 0.14, 0.92)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.95, 0.85, 0.35, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 18.0
+content_margin_top = 4.0
+content_margin_right = 18.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_baner"]
+bg_color = Color(0.06, 0.07, 0.11, 0.88)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.85, 0.25, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 48.0
+content_margin_top = 28.0
+content_margin_right = 48.0
+content_margin_bottom = 28.0
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hudgd")
+
+[node name="PanelGlowny" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GoraMargin" type="MarginContainer" parent="PanelGlowny"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 120.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 28
+
+[node name="GoraPasek" type="HBoxContainer" parent="PanelGlowny/GoraMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="KolumnaGracza" type="VBoxContainer" parent="PanelGlowny/GoraMargin/GoraPasek"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="NaglowekGracza" type="HBoxContainer" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaGracza"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ImieGracza" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaGracza/NaglowekGracza"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+text = "Gracz"
+
+[node name="HpGraczaTekst" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaGracza/NaglowekGracza"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "100 / 100"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="PasekHpGracza" type="ProgressBar" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaGracza"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_tlo_paska")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_gracza")
+value = 100.0
+show_percentage = false
+
+[node name="KolumnaTimera" type="VBoxContainer" parent="PanelGlowny/GoraMargin/GoraPasek"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="RamkaTimera" type="PanelContainer" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaTimera"]
+custom_minimum_size = Vector2(132, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_timer")
+
+[node name="TimerLabel" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaTimera/RamkaTimera"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 9
+theme_override_font_sizes/font_size = 60
+text = "40"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EtykietaDogrywki" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaTimera"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+text = "DOGRYWKA"
+horizontal_alignment = 1
+
+[node name="KolumnaRywala" type="VBoxContainer" parent="PanelGlowny/GoraMargin/GoraPasek"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="NaglowekRywala" type="HBoxContainer" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaRywala"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HpRywalaTekst" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaRywala/NaglowekRywala"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "100 / 100"
+vertical_alignment = 2
+
+[node name="ImieRywala" type="Label" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaRywala/NaglowekRywala"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+text = "Rywal"
+horizontal_alignment = 2
+
+[node name="PasekHpRywala" type="ProgressBar" parent="PanelGlowny/GoraMargin/GoraPasek/KolumnaRywala"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_tlo_paska")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_rywala")
+value = 100.0
+fill_mode = 1
+show_percentage = false
+
+[node name="BanerKonca" type="CenterContainer" parent="PanelGlowny"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="KartaKonca" type="PanelContainer" parent="PanelGlowny/BanerKonca"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_baner")
+
+[node name="TrescKonca" type="VBoxContainer" parent="PanelGlowny/BanerKonca/KartaKonca"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="NapisKonca" type="Label" parent="PanelGlowny/BanerKonca/KartaKonca/TrescKonca"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 96
+text = "KO!"
+horizontal_alignment = 1
+
+[node name="NapisZwyciezcy" type="Label" parent="PanelGlowny/BanerKonca/KartaKonca/TrescKonca"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+text = "Wygrywa Gracz"
+horizontal_alignment = 1
+
+[node name="NapisResetu" type="Label" parent="PanelGlowny/BanerKonca/KartaKonca/TrescKonca"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.88, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
+text = "Nowa runda za 3 s (R / Spacja — od razu)"
+horizontal_alignment = 1
+
+[node name="DolMargin" type="MarginContainer" parent="PanelGlowny"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -48.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 10
+
+[node name="PodpowiedzSterowania" type="Label" parent="PanelGlowny/DolMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.95)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "A/D ruch · W skok · R reset"
+horizontal_alignment = 1

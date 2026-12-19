@@ -1,5 +1,12 @@
 extends CharacterBody2D
 
+# Wspólna stała maksymalnego HP (GDD 3.1, 6.2.2) — jedno źródło prawdy dla gry i RL.
+const HP_MAX: int = 100
+
+signal hp_zmienione(aktualne_hp: int, maksymalne_hp: int)
+signal otrzymano_obrazenia(ilosc: int)
+
+@export var imie: String = "Postać"
 @export var steruje_bot: bool = false
 # Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
 # Chodzenie: środek postaci przebywa arenę (1032 - 60 = 972 px) w ~121 kl. ≈ 2 s.
@@ -8,6 +15,9 @@ extends CharacterBody2D
 @export var sila_skoku: float = -18.0
 # Przyrost prędkości pionowej na klatkę (px/kl.²)
 @export var grawitacja: float = 1.0
+
+var hp: int = HP_MAX
+var sterowanie_aktywne: bool = true
 
 var przycisk_lewo: bool = false
 var przycisk_prawo: bool = false
@@ -23,6 +33,11 @@ var w_powietrzu_blokada_ruchu: bool = false
 var predkosc_w_powietrzu_x: float = 0.0
 
 func _physics_process(delta: float) -> void:
+	if not sterowanie_aktywne:
+		_wyzeruj_przyciski()
+		velocity = Vector2.ZERO
+		return
+
 	if steruje_bot:
 		_aktualizuj_bota(delta)
 	else:
@@ -57,6 +72,48 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_aktualizuj_zwrot_na_ziemi()
 
+func zadaj_obrazenia(ilosc: int) -> int:
+	if ilosc <= 0 or hp <= 0:
+		return 0
+	var poprzednie_hp: int = hp
+	hp = max(0, hp - ilosc)
+	var faktyczne_obrazenia: int = poprzednie_hp - hp
+	if faktyczne_obrazenia > 0:
+		hp_zmienione.emit(hp, HP_MAX)
+		otrzymano_obrazenia.emit(faktyczne_obrazenia)
+	return faktyczne_obrazenia
+
+func pobierz_procent_hp() -> float:
+	return float(hp) / float(HP_MAX)
+
+func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
+	global_position = pozycja_startowa
+	velocity = Vector2.ZERO
+	hp = HP_MAX
+	czas_bota = 0.0
+	w_powietrzu_blokada_ruchu = false
+	predkosc_w_powietrzu_x = 0.0
+	sterowanie_aktywne = true
+	_wyzeruj_przyciski()
+
+	if zwrot_startowy == 1 or zwrot_startowy == -1:
+		zwrot = zwrot_startowy
+	else:
+		var rywal := _znajdz_rywala()
+		if rywal != null:
+			zwrot = 1 if rywal.global_position.x >= global_position.x else -1
+	_odswiez_oko()
+	hp_zmienione.emit(hp, HP_MAX)
+
+func _wyzeruj_przyciski() -> void:
+	przycisk_lewo = false
+	przycisk_prawo = false
+	przycisk_skok = false
+	przycisk_lekki = false
+	przycisk_mocny = false
+	przycisk_chwyt = false
+	przycisk_blok = false
+
 func _czytaj_klawiature() -> void:
 	przycisk_lewo = Input.is_action_pressed("lewo")
 	przycisk_prawo = Input.is_action_pressed("prawo")
@@ -88,13 +145,16 @@ func _aktualizuj_zwrot_na_ziemi() -> void:
 	elif velocity.x != 0.0:
 		zwrot = 1 if velocity.x > 0.0 else -1
 
+	_odswiez_oko()
+
+func _odswiez_oko() -> void:
 	# Oko przy prawym brzegu ciała przy zwrocie w prawo (1), przy lewym przy zwrocie w lewo (-1)
 	if zwrot == 1:
 		$Cialo/Oko.position.x = $Cialo.size.x - $Cialo/Oko.size.x
 	else:
 		$Cialo/Oko.position.x = 0.0
 
-func _znajdz_rywala() -> Node2D:
+func _znajdz_rywala() -> CharacterBody2D:
 	if get_parent() == null:
 		return null
 	for dziecko in get_parent().get_children():
