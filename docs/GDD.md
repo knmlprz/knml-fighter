@@ -2,7 +2,7 @@
 
 > Żywy dokument. Zawiera tylko **zaakceptowane** decyzje. Propozycje i niezamknięte tematy trafiają do sekcji „Otwarte pytania”.
 >
-> Ostatnia aktualizacja: 2026-12-11
+> Ostatnia aktualizacja: 2026-12-19
 
 ---
 
@@ -485,6 +485,7 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 | 2026-12-11 | Kontrakt gra ↔ ML, wersja 1 (6.2): 48 obserwacji lustrzanych względem strony rywala, akcje `MultiDiscrete([3, 2, 4, 2])` przez wirtualne przyciski, decyzja co 4 kl. Na podstawie propozycji Sebastiana. Nagroda wydzielona do 6.3. |
 | 2026-12-15 | Nagroda, wersja 1 (6.3): epizod = runda, nagroda za różnicę obrażeń i ±1 za wynik rundy, bez nagród pomocniczych; test ewaluacyjny z progami alarmu dla exploitów E1–E7; najpierw zmiana przeciwników, potem nagrody. |
 | 2026-12-15 | 2.6: usunięte rozstrzyganie remisu HP przez zadane obrażenia (przy starcie ze 100 HP i braku leczenia równe HP oznacza równe obrażenia); remis HP od razu daje dogrywkę. |
+| 2026-12-19 | Do otwartych pytań (11) trafiają wartości i zasady z prototypu systemu walki, których GDD jeszcze nie opisuje. Do czasu decyzji obowiązują w kodzie jako punkt startowy (`game/walka_config.gd`). |
 
 ## 11. Otwarte pytania
 
@@ -495,3 +496,11 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 - [ ] Filary designu (propozycja: zrozumiałe w 10 s / śmieszne od pierwszej chwili / bot jest gwiazdą / trenowalne)
 - [ ] Sterowanie przeciwnikiem przez zamrożony model w self-play — do zbadania technicznie
 - [ ] Kto odpowiada za integrację Godot RL Agents
+- [ ] **Wartości ataków spoza tabeli 2.3** (propozycja z prototypu, `game/walka_config.gd`):
+  - hitstun chwytu: 14 kl.;
+  - recovery chwytu po trafieniu: 12 kl. (tabela podaje tylko 25 kl. przy pudle);
+  - odrzut (px/kl. w pierwszej klatce, potem −2 na klatkę): lekki 4,8, mocny 12,8, chwyt 7,2, czyli przesunięcie rywala o ok. 8 / 48 / 17 px;
+  - hitbox (szerokość × wysokość, przed postacią, górna połowa ciała): lekki 56×48, mocny 74×64, chwyt 44×56 px; hurtbox = całe ciało 60×120 px.
+- [ ] **Odrzut przy bloku** — prototyp daje połowę odrzutu ciosu w czasie blockstunu. Czy blok ma w ogóle odpychać?
+- [ ] **Bufor wejścia** — prototyp pamięta wciśnięty atak i skok przez 5 kl., więc atak wciśnięty pod koniec recovery wychodzi sam. Nowa mechanika: czy ją przyjmujemy i ile klatek? Dotyczy też bota, bo decyduje co 4 kl. (6.2).
+- [ ] **Ataki w skoku a wysokość** — przy obecnych hitboxach cios w powietrzu trafia stojącego rywala dopiero, gdy atakujący jest najwyżej ok. 60 px nad nim (szczyt skoku: 171 px). Czy to wystarcza?
