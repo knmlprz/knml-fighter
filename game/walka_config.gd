@@ -4,6 +4,8 @@ extends RefCounted
 const BUFOR_WEJSCIA_KL: int = 5
 const BLOCKSTUN_KL: int = 8
 const DEBUG_RYSUJ_HITBOXY: bool = true
+# Odległość tylnej krawędzi hitboxa od środka postaci (px); zasięg ataku liczony od tego miejsca
+const HITBOX_ODSUNIECIE_X: float = 24.0
 
 const ATAKI := {
 	"lekki": {

@@ -8,6 +8,7 @@ size = Vector2(60, 120)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_horgm"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kc7js"]
+size = Vector2(60, 120)
 
 [node name="Postac" type="CharacterBody2D" unique_id=1461894493]
 collision_layer = 2

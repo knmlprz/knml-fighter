@@ -58,6 +58,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var klawisz: Key = event.physical_keycode
+	# Podgląd hitboxów i faz ataku (debug) — działa w każdym stanie rundy
+	if klawisz == KEY_F1:
+		var wlaczony: bool = not gracz.debug_walki
+		gracz.ustaw_debug_walki(wlaczony)
+		rywal.ustaw_debug_walki(wlaczony)
+		return
+
 	if klawisz == KEY_R:
 		resetuj_runde()
 		return
@@ -194,7 +201,7 @@ func _sformatuj_komunikat_resetu() -> String:
 	return "Wciśnij R lub Spację, aby zresetować rundę"
 
 func _odswiez_podpowiedz_sterowania() -> void:
-	var podstawa: String = "A/D ruch · W skok · J/K/L ataki · Shift blok · R reset"
+	var podstawa: String = "A/D ruch · W skok · J/K/L ataki · Shift blok · R reset · F1 hitboxy"
 	if klawisze_testowe_aktywne:
 		hud.ustaw_podpowiedz_sterowania("%s  |  Test: 1 (-%d HP rywal) · 2 (-%d HP gracz) · 3 (czas 3 s)" % [podstawa, TESTOWE_OBRAZENIA, TESTOWE_OBRAZENIA])
 	else:
