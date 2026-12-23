@@ -13,12 +13,23 @@ enum StanWalki {
 	BLOCKSTUN,
 	BLOK,
 }
+enum TrybBota {
+	BOT_SKRYPTOWY,
+	STOI,
+	CHODZI_I_SKACZE,
+	TRZYMA_BLOK,
+	ATAKUJE_LEKKIM,
+}
 
 signal hp_zmienione(aktualne_hp: int, maksymalne_hp: int)
 signal otrzymano_obrazenia(ilosc: int)
 
 @export var imie: String = "Postać"
 @export var steruje_bot: bool = false
+@export var tryb_bota: TrybBota = TrybBota.BOT_SKRYPTOWY
+# Interwały (w klatkach przy 60 Hz) dla trybów testowych worka
+@export var interwal_ataku_bota_kl: int = 30
+@export var interwal_ruchu_bota_kl: int = 60
 # Seed losowości bota skryptowego (GDD 2.7: losowość tylko z ustalonym seedem)
 @export var ziarno_bota: int = 1
 # Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
@@ -97,7 +108,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		_czytaj_klawiature()
 
-	_aktualizuj_bufory()
+	var swieze_bufory: Dictionary = _zapisz_wejscia_do_bufora()
 	_krok_maszyny_walki()
 
 	var klatki_na_s: float = Engine.physics_ticks_per_second
@@ -149,18 +160,43 @@ func _physics_process(_delta: float) -> void:
 	_ustaw_hitbox_aktywny(stan_walki == StanWalki.ACTIVE, aktywny_atak)
 	_odswiez_kolor_debug()
 	queue_redraw()
+	_odlicz_bufory(swieze_bufory)
 	_zglos_koniec_klatki()
 
-func _aktualizuj_bufory() -> void:
-	if bufor_skok_klatki > 0:
-		bufor_skok_klatki -= 1
-	if bufor_ataku["klatki"] > 0:
-		bufor_ataku["klatki"] -= 1
-		if bufor_ataku["klatki"] == 0:
-			bufor_ataku["akcja"] = ""
+func _zapisz_wejscia_do_bufora() -> Dictionary:
+	var swieze: Dictionary = {"skok": false, "atak": false}
 
 	if przycisk_skok:
 		bufor_skok_klatki = WalkaConfig.BUFOR_WEJSCIA_KL
+		swieze["skok"] = true
+
+	# Priorytet przy jednoczesnym wciśnięciu: chwyt > mocny > lekki
+	var wcisniety_atak: String = ""
+	if przycisk_chwyt:
+		wcisniety_atak = "chwyt"
+	elif przycisk_mocny:
+		wcisniety_atak = "mocny"
+	elif przycisk_lekki:
+		wcisniety_atak = "lekki"
+
+	if wcisniety_atak != "":
+		var nowy_prio: int = WalkaConfig.ATAKI[wcisniety_atak]["priorytet"]
+		var obecny_prio: int = 0
+		if bufor_ataku["akcja"] != "" and bufor_ataku["klatki"] > 0:
+			obecny_prio = WalkaConfig.ATAKI[bufor_ataku["akcja"]]["priorytet"]
+		if nowy_prio >= obecny_prio:
+			bufor_ataku = {"akcja": wcisniety_atak, "klatki": WalkaConfig.BUFOR_WEJSCIA_KL}
+			swieze["atak"] = true
+
+	return swieze
+
+func _odlicz_bufory(swieze: Dictionary) -> void:
+	if not swieze["skok"] and bufor_skok_klatki > 0:
+		bufor_skok_klatki -= 1
+	if not swieze["atak"] and bufor_ataku["klatki"] > 0:
+		bufor_ataku["klatki"] -= 1
+		if bufor_ataku["klatki"] == 0:
+			bufor_ataku["akcja"] = ""
 
 	# Priorytet przy jednoczesnym wciśnięciu: chwyt > mocny > lekki
 	var wcisniety_atak: String = ""

@@ -44,6 +44,42 @@ func steruj(ja: Postac) -> void:
 	ja.przycisk_mocny = false
 	ja.przycisk_chwyt = false
 
+	match ja.tryb_bota:
+		Postac.TrybBota.STOI:
+			ja.przycisk_lewo = false
+			ja.przycisk_prawo = false
+			ja.przycisk_blok = false
+			_klatka += 1
+			return
+		Postac.TrybBota.TRZYMA_BLOK:
+			ja.przycisk_lewo = false
+			ja.przycisk_prawo = false
+			ja.przycisk_blok = true
+			_klatka += 1
+			return
+		Postac.TrybBota.ATAKUJE_LEKKIM:
+			ja.przycisk_lewo = false
+			ja.przycisk_prawo = false
+			ja.przycisk_blok = false
+			var interwal_ataku: int = maxi(1, ja.interwal_ataku_bota_kl)
+			if _klatka % interwal_ataku == 0:
+				ja.przycisk_lekki = true
+			_klatka += 1
+			return
+		Postac.TrybBota.CHODZI_I_SKACZE:
+			var interwal_ruchu: int = maxi(1, ja.interwal_ruchu_bota_kl)
+			var pozycja_w_cyklu: int = _klatka % (interwal_ruchu * 2)
+			_ruch = -1 if pozycja_w_cyklu < interwal_ruchu else 1
+			var klatka_skoku: int = mini(15, interwal_ruchu - 1)
+			if pozycja_w_cyklu % interwal_ruchu == klatka_skoku:
+				ja.przycisk_skok = true
+			ja.przycisk_lewo = _ruch < 0
+			ja.przycisk_prawo = _ruch > 0
+			ja.przycisk_blok = false
+			_klatka += 1
+			return
+
+	# Domyślny tryb: BOT_SKRYPTOWY
 	if _klatka % KLATKI_DECYZJI == 0:
 		_decyduj(ja)
 	_klatka += 1
