@@ -63,6 +63,8 @@ var aktywny_atak: String = ""
 var licznik_fazy: int = 0
 var trafiono_w_biezacym_ataku: bool = false
 var odrzut_klatki_x: float = 0.0
+# Pozostałe klatki zatrzymania po trafieniu (hitstop)
+var hitstop_klatki: int = 0
 # Numer klatki fizyki, w której ta postać skończyła swój krok — do symetrycznego rozstrzygania trafień
 var ostatnia_klatka_fizyki: int = -1
 
@@ -98,6 +100,7 @@ func _physics_process(_delta: float) -> void:
 		_wyzeruj_przyciski()
 		_wyczysc_bufory()
 		_zakoncz_atak_do_idle()
+		hitstop_klatki = 0
 		velocity = Vector2.ZERO
 		queue_redraw()
 		_zglos_koniec_klatki()
@@ -109,6 +112,14 @@ func _physics_process(_delta: float) -> void:
 		_czytaj_klawiature()
 
 	var swieze_bufory: Dictionary = _zapisz_wejscia_do_bufora()
+
+	# Hitstop: stoją fazy, ruch i odliczanie bufora, ale nowe wciśnięcia są zapamiętywane —
+	# inaczej gra gubiłaby przyciski wciśnięte w chwili trafienia.
+	if hitstop_klatki > 0:
+		hitstop_klatki -= 1
+		_zglos_koniec_klatki()
+		return
+
 	_krok_maszyny_walki()
 
 	var klatki_na_s: float = Engine.physics_ticks_per_second
@@ -198,27 +209,10 @@ func _odlicz_bufory(swieze: Dictionary) -> void:
 		if bufor_ataku["klatki"] == 0:
 			bufor_ataku["akcja"] = ""
 
-	# Priorytet przy jednoczesnym wciśnięciu: chwyt > mocny > lekki
-	var wcisniety_atak: String = ""
-	if przycisk_chwyt:
-		wcisniety_atak = "chwyt"
-	elif przycisk_mocny:
-		wcisniety_atak = "mocny"
-	elif przycisk_lekki:
-		wcisniety_atak = "lekki"
-
-	if wcisniety_atak != "":
-		var nowy_prio: int = WalkaConfig.ATAKI[wcisniety_atak]["priorytet"]
-		var obecny_prio: int = 0
-		if bufor_ataku["akcja"] != "" and bufor_ataku["klatki"] > 0:
-			obecny_prio = WalkaConfig.ATAKI[bufor_ataku["akcja"]]["priorytet"]
-		if nowy_prio >= obecny_prio:
-			bufor_ataku = {"akcja": wcisniety_atak, "klatki": WalkaConfig.BUFOR_WEJSCIA_KL}
-
 # Fazy ataku (GDD 2.3): faza o długości N trwa dokładnie N klatek. Przejście do następnej fazy
 # dzieje się na początku klatki, więc stan_walki w danej klatce to zawsze faza, w której ta klatka
-# się liczy. Przykład lekkiego (4/3/8): wciśnięcie w kl. 0 → startup 0–3, aktywne 4–6,
-# recovery 7–14, w kl. 15 postać może działać.
+# się liczy. Przykład lekkiego (4/3/12): wciśnięcie w kl. 0 → startup 0–3, aktywne 4–6,
+# recovery 7–18, w kl. 19 postać może działać.
 func _krok_maszyny_walki() -> void:
 	# 1. Zakończona faza → następna
 	if _jest_w_fazie() and licznik_fazy <= 0:
@@ -324,10 +318,15 @@ func _rozstrzygnij_trafienia(rywal) -> void:
 	if atak_rywala != "":
 		rywal.trafiono_w_biezacym_ataku = true
 
+	var hitstop: int = 0
 	if moj_atak != "":
-		rywal._przyjmij_cios(moj_atak, moj_kierunek)
+		hitstop = maxi(hitstop, rywal._przyjmij_cios(moj_atak, moj_kierunek))
 	if atak_rywala != "":
-		_przyjmij_cios(atak_rywala, kierunek_rywala)
+		hitstop = maxi(hitstop, _przyjmij_cios(atak_rywala, kierunek_rywala))
+	# Obie strony zamierają od następnej klatki na tyle samo; przy wymianie ciosów liczy się dłuższy
+	if hitstop > 0:
+		hitstop_klatki = hitstop
+		rywal.hitstop_klatki = hitstop
 
 # Zwraca nazwę ataku, który w tej klatce trafia cel, albo "" — niczego nie zmienia.
 func _wykryj_trafienie(cel) -> String:
@@ -352,9 +351,10 @@ func _prostokat_globalny(ksztalt: CollisionShape2D) -> Rect2:
 	var rozmiar: Vector2 = prostokat.size * ksztalt.global_scale.abs()
 	return Rect2(ksztalt.global_position - rozmiar * 0.5, rozmiar)
 
-func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> void:
+# Nakłada skutki ciosu i zwraca długość hitstopu w klatkach.
+func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> int:
 	if hp <= 0:
-		return
+		return 0
 	var cfg: Dictionary = WalkaConfig.ATAKI[nazwa_ataku]
 	var zablokowano: bool = (
 		stan_walki == StanWalki.BLOK
@@ -367,7 +367,7 @@ func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> void:
 		stan_walki = StanWalki.BLOCKSTUN
 		licznik_fazy = WalkaConfig.BLOCKSTUN_KL
 		odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * 0.02)
-		return
+		return WalkaConfig.HITSTOP_BLOK_KL
 
 	zadaj_obrazenia(cfg["obrazenia"])
 	# Trafienie przerywa własny atak (GDD 2.3: lekki przerywa ataki rywala)
@@ -377,6 +377,7 @@ func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> void:
 	stan_walki = StanWalki.HITSTUN
 	licznik_fazy = cfg["hitstun"]
 	odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * 0.04)
+	return cfg["hitstop"]
 
 func _odswiez_kolor_debug() -> void:
 	var cialo := get_node_or_null("Cialo") as ColorRect
@@ -436,6 +437,7 @@ func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
 	w_powietrzu_blokada_ruchu = false
 	predkosc_w_powietrzu_x = 0.0
 	odrzut_klatki_x = 0.0
+	hitstop_klatki = 0
 	sterowanie_aktywne = true
 	_wyzeruj_przyciski()
 	_wyczysc_bufory()

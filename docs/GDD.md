@@ -2,7 +2,7 @@
 
 > Żywy dokument. Zawiera tylko **zaakceptowane** decyzje. Propozycje i niezamknięte tematy trafiają do sekcji „Otwarte pytania”.
 >
-> Ostatnia aktualizacja: 2026-12-19
+> Ostatnia aktualizacja: 2026-12-23
 
 ---
 
@@ -51,11 +51,11 @@ Start → walka → KO lub koniec czasu → wynik.
 
 | Atak | Rola | Startup | Aktywne | Recovery | Obrażenia | Uwagi |
 |---|---|---|---|---|---|---|
-| **Lekki** („z liścia”) | szybki, bezpieczny | 4 kl. | 3 | 8 | 5 | krótki zasięg, przerywa ataki rywala |
+| **Lekki** („z liścia”) | szybki, małe ryzyko | 4 kl. | 3 | 12 | 5 | krótki zasięg, przerywa ataki rywala |
 | **Mocny** („z dyni”) | ryzyko/nagroda | 12 | 4 | 20 | 14 | odrzut, łatwo go ukarać po pudle |
 | **Chwyt** („przez ławkę”) | łamie blok | 6 | 2 | 25 przy pudle | 10 | bardzo krótki zasięg, nie da się zablokować |
 
-**Trójkąt zależności:** atak pokonuje chwyt, blok pokonuje atak, chwyt pokonuje blok.
+**Trójkąt zależności:** atak pokonuje chwyt, blok pokonuje atak, chwyt pokonuje blok. Na chwyt odpowiedzią jest lekki; mocny pokonuje go tylko wciśnięty z wyprzedzeniem, bo ma dłuższy startup.
 
 **Ataki w powietrzu:** lekki i mocny działają także w skoku (ta sama lub jedna wspólna animacja, bez osobnych ruchów).
 
@@ -97,10 +97,13 @@ Własna, prosta i **deterministyczna** — bez fizyki rigidbody Godota.
 - **Arena:** jeden ekran, ściany po bokach, bez przewijania kamery.
 - **Auto-obrót:** postać na ziemi zawsze zwrócona do rywala.
 - **Hitboxy/hurtboxy:** Area2D włączane tylko w aktywnych klatkach ataku.
-- **Odrzut:** stała wartość dla każdego ataku; mocny cios odpycha wyraźnie.
+- **Odrzut:** stała wartość dla każdego ataku; mocny cios odpycha wyraźnie. Prędkość w pierwszej klatce: lekki 9,6, mocny 22 px/kl., potem −2 na klatkę, czyli przesunięcie rywala na ziemi o ok. 28 / 132 px.
 - **Hitstun:** lekki ~12 kl., mocny ~20 kl.
+- **Hitstop:** po trafieniu **obie** postacie zamierają na tyle samo klatek: lekki 4, mocny 9, chwyt 6, cios zablokowany 3. Przy jednoczesnym trafieniu liczy się dłuższy.
+  - Stoją fazy ataku, hitstun, blockstun, ruch i odliczanie bufora, więc hitstop nie zmienia przewagi klatkowej. Timer rundy biegnie dalej.
+  - Przyciski wciśnięte w czasie hitstopu trafiają do bufora wejścia (4.3).
 
-**Odłożone do v2:** hitstop, combo, juggle w powietrzu, kucanie i ataki dolne/górne.
+**Odłożone do v2:** combo, juggle w powietrzu, kucanie i ataki dolne/górne.
 
 ## 3. Postacie i arena
 
@@ -353,7 +356,7 @@ Bot wybierze najprostszy sposób na nagrodę, także nudny dla gracza. Poniższe
 | E6 | **Dopasowanie do jednego rywala** | wykorzystuje lukę konkretnego bota skryptowanego lub checkpointu, a z innymi przegrywa | win rate osobno dla każdego przeciwnika, w tym bota skryptowego **nieużywanego w treningu** | różnica > 30 punktów procentowych między rywalami z treningu a rywalem spoza treningu |
 | E7 | **Błąd gry** | bot znajduje błąd mechaniki: wyjście poza arenę, przejście przez rywala, nieskończony stun, trafienie przez ścianę | niezmienniki sprawdzane w każdej klatce testu: pozycja w granicach areny, pushboxy się nie nakładają, spadek HP rywala = obrażenia zgłoszone w nagrodzie, stan `hitstun` nie dłuższy niż hitstun ataku | każde naruszenie |
 
-Uwaga do E7: przy obecnych klatkach (2.3) lekki cios trafiający **ostatnią** aktywną klatką daje atakującemu przewagę ok. +4 kl., czyli tyle co startup lekkiego. Kolejny lekki może więc trafić dokładnie w klatce wyjścia z hitstunu, co grozi nieprzerwaną serią przy ścianie (gdzie odrzut nie rozsuwa postaci). Sprawdzić w M1, zanim bot to znajdzie.
+Uwaga do E7: przy recovery lekkiego 8 kl. i odrzucie ok. 8 px seria lekkich przy ścianie była nie do przerwania dla kogoś, kto sam odbijał lekkim (symulacja, 2026-12-23). Po zmianie na 12 kl. i ok. 28 px lekki trafiający **ostatnią** aktywną klatką daje przewagę 0 kl. (wcześniej +4), a startup lekkiego trwa 4 kl., więc trafiony zdąży zareagować. Każda zmiana klatek lub odrzutu lekkiego wymaga powtórzenia tego testu. Przy sprawdzaniu długości `hitstun` nie liczymy klatek hitstopu (2.7).
 
 Ostateczny test „nudy” to gra ludzi przeciw botowi (kryterium M4); metryki z tabeli mają wychwycić problemy wcześniej i taniej.
 
@@ -486,6 +489,8 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 | 2026-12-15 | Nagroda, wersja 1 (6.3): epizod = runda, nagroda za różnicę obrażeń i ±1 za wynik rundy, bez nagród pomocniczych; test ewaluacyjny z progami alarmu dla exploitów E1–E7; najpierw zmiana przeciwników, potem nagrody. |
 | 2026-12-15 | 2.6: usunięte rozstrzyganie remisu HP przez zadane obrażenia (przy starcie ze 100 HP i braku leczenia równe HP oznacza równe obrażenia); remis HP od razu daje dogrywkę. |
 | 2026-12-19 | Do otwartych pytań (11) trafiają wartości i zasady z prototypu systemu walki, których GDD jeszcze nie opisuje. Do czasu decyzji obowiązują w kodzie jako punkt startowy (`game/walka_config.gd`). |
+| 2026-12-23 | Hitstop wchodzi do v1 (2.7), wcześniej był odłożony do v2: lekki 4, mocny 9, chwyt 6, blok 3 kl. Odrzut mocnego ok. 48 → 132 px. |
+| 2026-12-23 | Lekki: recovery 8 → 12 kl., odrzut ok. 8 → 28 px, bo spam lekkim był przy ścianie nie do przerwania (6.3.3, E7). Rozmiar obserwacji i akcji się nie zmienia, więc kontrakt zostaje w wersji 1; `MAX_VX` (6.2.2) wynosi teraz 22 px/kl. Modeli sprzed tej zmiany nie ma. |
 
 ## 11. Otwarte pytania
 
@@ -499,7 +504,7 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 - [ ] **Wartości ataków spoza tabeli 2.3** (propozycja z prototypu, `game/walka_config.gd`):
   - hitstun chwytu: 14 kl.;
   - recovery chwytu po trafieniu: 12 kl. (tabela podaje tylko 25 kl. przy pudle);
-  - odrzut (px/kl. w pierwszej klatce, potem −2 na klatkę): lekki 4,8, mocny 12,8, chwyt 7,2, czyli przesunięcie rywala o ok. 8 / 48 / 17 px;
+  - odrzut chwytu: 7,2 px/kl. w pierwszej klatce, potem −2 na klatkę, czyli przesunięcie rywala o ok. 17 px;
   - hitbox (szerokość × wysokość, przed postacią, górna połowa ciała): lekki 56×48, mocny 74×64, chwyt 44×56 px; hurtbox = całe ciało 60×120 px.
 - [ ] **Odrzut przy bloku** — prototyp daje połowę odrzutu ciosu w czasie blockstunu. Czy blok ma w ogóle odpychać?
 - [ ] **Bufor wejścia** — prototyp pamięta wciśnięty atak i skok przez 5 kl., więc atak wciśnięty pod koniec recovery wychodzi sam. Nowa mechanika: czy ją przyjmujemy i ile klatek? Dotyczy też bota, bo decyduje co 4 kl. (6.2).
