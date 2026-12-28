@@ -1,8 +1,5 @@
 extends CharacterBody2D
 
-# Wspólna stała maksymalnego HP (GDD 3.1, 6.2.2) — jedno źródło prawdy dla gry i RL.
-const HP_MAX: int = 100
-
 enum StanWalki {
 	IDLE_RUCH,
 	W_POWIETRZU,
@@ -32,15 +29,8 @@ signal otrzymano_obrazenia(ilosc: int)
 @export var interwal_ruchu_bota_kl: int = 60
 # Seed losowości bota skryptowego (GDD 2.7: losowość tylko z ustalonym seedem)
 @export var ziarno_bota: int = 1
-# Wartości w klatkach (GDD 2.7): piksele na klatkę przy stałym ticku fizyki 60 Hz.
-# Chodzenie: środek postaci przebywa arenę (1032 - 60 = 972 px) w ~121 kl. ≈ 2 s.
-@export var predkosc: float = 8.0
-# Skok: 37 klatek w powietrzu ≈ 0,62 s, wysokość 18 + 17 + … + 1 = 171 px (wyżej niż postać, 120 px).
-@export var sila_skoku: float = -18.0
-# Przyrost prędkości pionowej na klatkę (px/kl.²)
-@export var grawitacja: float = 1.0
 
-var hp: int = HP_MAX
+var hp: int = WalkaConfig.HP_MAX
 var sterowanie_aktywne: bool = true
 
 var przycisk_lewo: bool = false
@@ -141,26 +131,26 @@ func _physics_process(_delta: float) -> void:
 			# Odrzut (GDD 2.7): prędkość w stunie to wyłącznie bieżący odrzut, bez sumowania
 			# z prędkością z poprzedniej klatki — inaczej mocny cios przesuwał rywala o ~580 px.
 			velocity.x = odrzut_klatki_x
-			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, 2.0)
+			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, WalkaConfig.ODRZUT_HAMOWANIE_ZIEMIA)
 		elif stan_walki == StanWalki.BLOK or w_ataku:
 			velocity.x = 0.0
 		else:
-			velocity.x = ruch_x * predkosc
+			velocity.x = ruch_x * WalkaConfig.PREDKOSC_CHODU
 
 		if not w_ataku and not w_stunie and stan_walki != StanWalki.BLOK and bufor_skok_klatki > 0:
-			velocity.y = sila_skoku
+			velocity.y = -WalkaConfig.MAX_VY
 			w_powietrzu_blokada_ruchu = true
 			predkosc_w_powietrzu_x = velocity.x
 			bufor_skok_klatki = 0
 	else:
 		if odrzut_klatki_x != 0.0:
 			velocity.x = odrzut_klatki_x
-			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, 1.5)
+			odrzut_klatki_x = move_toward(odrzut_klatki_x, 0.0, WalkaConfig.ODRZUT_HAMOWANIE_POWIETRZE)
 		elif w_powietrzu_blokada_ruchu:
 			velocity.x = predkosc_w_powietrzu_x
 		elif not w_ataku and not w_stunie:
-			velocity.x = ruch_x * predkosc
-		velocity.y += grawitacja
+			velocity.x = ruch_x * WalkaConfig.PREDKOSC_CHODU
+		velocity.y += WalkaConfig.GRAWITACJA
 
 	velocity *= klatki_na_s
 	_zablokuj_wejscie_w_rywala()
@@ -366,7 +356,7 @@ func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> int:
 	if zablokowano:
 		stan_walki = StanWalki.BLOCKSTUN
 		licznik_fazy = WalkaConfig.BLOCKSTUN_KL
-		odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * 0.02)
+		odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * WalkaConfig.ODRZUT_BLOK)
 		return WalkaConfig.HITSTOP_BLOK_KL
 
 	zadaj_obrazenia(cfg["obrazenia"])
@@ -376,7 +366,7 @@ func _przyjmij_cios(nazwa_ataku: String, kierunek_atakujacego: int) -> int:
 	_ustaw_hitbox_aktywny(false, "")
 	stan_walki = StanWalki.HITSTUN
 	licznik_fazy = cfg["hitstun"]
-	odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * 0.04)
+	odrzut_klatki_x = kierunek_atakujacego * (cfg["odrzut_x"] * WalkaConfig.ODRZUT_TRAFIENIE)
 	return cfg["hitstop"]
 
 func _odswiez_kolor_debug() -> void:
@@ -421,17 +411,17 @@ func zadaj_obrazenia(ilosc: int) -> int:
 	hp = max(0, hp - ilosc)
 	var faktyczne_obrazenia: int = poprzednie_hp - hp
 	if faktyczne_obrazenia > 0:
-		hp_zmienione.emit(hp, HP_MAX)
+		hp_zmienione.emit(hp, WalkaConfig.HP_MAX)
 		otrzymano_obrazenia.emit(faktyczne_obrazenia)
 	return faktyczne_obrazenia
 
 func pobierz_procent_hp() -> float:
-	return float(hp) / float(HP_MAX)
+	return float(hp) / float(WalkaConfig.HP_MAX)
 
 func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
 	global_position = pozycja_startowa
 	velocity = Vector2.ZERO
-	hp = HP_MAX
+	hp = WalkaConfig.HP_MAX
 	if _bot != null:
 		_bot.resetuj()
 	w_powietrzu_blokada_ruchu = false
@@ -450,7 +440,7 @@ func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
 		if rywal != null:
 			zwrot = 1 if rywal.global_position.x >= global_position.x else -1
 	_odswiez_oko()
-	hp_zmienione.emit(hp, HP_MAX)
+	hp_zmienione.emit(hp, WalkaConfig.HP_MAX)
 
 func _wyzeruj_przyciski() -> void:
 	przycisk_lewo = false
@@ -508,11 +498,11 @@ func _zablokuj_wejscie_w_rywala() -> void:
 	if rywal == null:
 		return
 
-	var min_odleglosc_x: float = 64
+	var min_odleglosc_x: float = WalkaConfig.PUSH_W + WalkaConfig.PUSH_ODSTEP
 	var dx: float = rywal.global_position.x - global_position.x
 	var dy: float = abs(rywal.global_position.y - global_position.y)
 
-	if dy >= 120.0:
+	if dy >= WalkaConfig.POSTAC_H:
 		return
 
 	if abs(dx) < min_odleglosc_x:

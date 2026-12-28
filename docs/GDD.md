@@ -53,7 +53,7 @@ Start → walka → KO lub koniec czasu → wynik.
 |---|---|---|---|---|---|---|
 | **Lekki** („z liścia”) | szybki, małe ryzyko | 4 kl. | 3 | 12 | 5 | krótki zasięg, przerywa ataki rywala |
 | **Mocny** („z dyni”) | ryzyko/nagroda | 12 | 4 | 20 | 14 | odrzut, łatwo go ukarać po pudle |
-| **Chwyt** („przez ławkę”) | łamie blok | 6 | 2 | 25 przy pudle | 10 | bardzo krótki zasięg, nie da się zablokować |
+| **Chwyt** („przez ławkę”) | łamie blok | 6 | 2 | 25 przy pudle, 12 po trafieniu | 10 | bardzo krótki zasięg, nie da się zablokować |
 
 **Trójkąt zależności:** atak pokonuje chwyt, blok pokonuje atak, chwyt pokonuje blok. Na chwyt odpowiedzią jest lekki; mocny pokonuje go tylko wciśnięty z wyprzedzeniem, bo ma dłuższy startup.
 
@@ -66,6 +66,7 @@ Start → walka → KO lub koniec czasu → wynik.
 - **Blockstun** ~8 kl. — blokujący nie może od razu kontratakować.
 - Blok nie działa w powietrzu.
 - Chwyt przebija blok.
+- Zablokowany cios odpycha z połową prędkości odrzutu (2.7): lekki o ok. 8 px, mocny o ok. 36 px.
 
 ### 2.5 Promile (power-upy)
 
@@ -97,8 +98,10 @@ Własna, prosta i **deterministyczna** — bez fizyki rigidbody Godota.
 - **Arena:** jeden ekran, ściany po bokach, bez przewijania kamery.
 - **Auto-obrót:** postać na ziemi zawsze zwrócona do rywala.
 - **Hitboxy/hurtboxy:** Area2D włączane tylko w aktywnych klatkach ataku.
-- **Odrzut:** stała wartość dla każdego ataku; mocny cios odpycha wyraźnie. Prędkość w pierwszej klatce: lekki 9,6, mocny 22 px/kl., potem −2 na klatkę, czyli przesunięcie rywala na ziemi o ok. 28 / 132 px.
-- **Hitstun:** lekki ~12 kl., mocny ~20 kl.
+- **Odrzut:** stała wartość dla każdego ataku; mocny cios odpycha wyraźnie. Prędkość w pierwszej klatce: lekki 9,6, mocny 22, chwyt 7,2 px/kl., potem −2 na klatkę, czyli przesunięcie rywala na ziemi o ok. 28 / 132 / 17 px.
+- **Hitstun:** lekki 12 kl., mocny 20 kl., chwyt 14 kl.
+- **Wymiary (szerokość × wysokość):** hurtbox = całe ciało, 60×120 px. Hitbox jest przed postacią, w górnej połowie ciała: lekki 56×48, mocny 74×64, chwyt 44×56 px.
+- **Ataki w skoku** trafiają stojącego rywala, gdy atakujący jest najwyżej ok. 60 px nad nim (szczyt skoku: 171 px), czyli w dolnej części skoku.
 - **Hitstop:** po trafieniu **obie** postacie zamierają na tyle samo klatek: lekki 4, mocny 9, chwyt 6, cios zablokowany 3. Przy jednoczesnym trafieniu liczy się dłuższy.
   - Stoją fazy ataku, hitstun, blockstun, ruch i odliczanie bufora, więc hitstop nie zmienia przewagi klatkowej. Timer rundy biegnie dalej.
   - Przyciski wciśnięte w czasie hitstopu trafiają do bufora wejścia (4.3).
@@ -177,7 +180,7 @@ Klawisz S nie ma przypisanej akcji w v1 (brak kucania).
 ### 4.3 Zasady techniczne wejścia
 
 - **Wspólna warstwa wejścia dla gracza i bota** — bot „naciska” te same wirtualne przyciski, przez ten sam kod. Gwarantuje uczciwość i ułatwia integrację z RL.
-- **Bufor wejścia ~5 klatek** — przycisk wciśnięty tuż przed końcem animacji wykona się zaraz po niej.
+- **Bufor wejścia: 5 klatek**, dla ataków i skoku — przycisk wciśnięty najwyżej 5 kl. przed końcem animacji wykona się zaraz po niej, a wcześniejszy przepada.
 - **Ataki mają priorytet nad ruchem.** Przy jednoczesnym wciśnięciu kilku ataków: chwyt > mocny > lekki.
 - **Brak zmiany klawiszy** w v1.
 
@@ -241,17 +244,19 @@ Checkpointy z self-play mogą posłużyć jako kolejni, coraz trudniejsi rywale 
 
 Zdefiniowane w **jednym miejscu w kodzie gry** i używane zarówno przez mechanikę, jak i przez obserwacje. Obserwacje nie mogą mieć własnych kopii tych wartości.
 
-| Stała | Znaczenie |
-|---|---|
-| `ARENA_W` | odległość między wewnętrznymi krawędziami ścian (px) |
-| `PUSH_W` | szerokość pushboxa postaci (px) |
-| `JUMP_H` | maksymalna wysokość skoku (px) |
-| `MAX_VX` | największa prędkość pozioma postaci — chodzenie lub odrzut, która większa (px/kl.) |
-| `MAX_VY` | prędkość pionowa w chwili wybicia (px/kl.) |
-| `HP_MAX` | 100 (sekcja 3.1) |
-| `ROUND_T` | 40 s (sekcja 1) |
-| `FRAMES_N` | 30 — normalizacja liczby klatek stanu |
-| `PROMILE_MAX` | 3 (sekcja 2.5) |
+Plik: `game/walka_config.gd`. Wartości wynikające z innych (`JUMP_H`, `MAX_VX`) są tam liczone, a nie wpisane ręcznie.
+
+| Stała | Wartość | Znaczenie |
+|---|---|---|
+| `ARENA_W` | 1056 | odległość między wewnętrznymi krawędziami ścian (px) |
+| `PUSH_W` | 60 | szerokość pushboxa postaci (px); gra utrzymuje między pushboxami postaci dodatkowe 4 px odstępu |
+| `JUMP_H` | 171 | maksymalna wysokość skoku (px) |
+| `MAX_VX` | 22 | największa prędkość pozioma postaci — chodzenie (8) lub odrzut, która większa (px/kl.) |
+| `MAX_VY` | 18 | prędkość pionowa w chwili wybicia (px/kl.) |
+| `HP_MAX` | 100 | sekcja 3.1 |
+| `ROUND_T` | 40 s | sekcja 1 |
+| `FRAMES_N` | 30 | normalizacja liczby klatek stanu |
+| `PROMILE_MAX` | 3 | sekcja 2.5 |
 
 #### 6.2.3 Obserwacje (`get_obs()`)
 
@@ -307,7 +312,7 @@ Cztery niezależne akcje dyskretne (w SB3: `MultiDiscrete([3, 2, 4, 2])`):
 Zasady:
 - Jedna akcja `atak` wyklucza jednoczesne wciśnięcie kilku ataków, więc priorytet z 4.3 (`chwyt > mocny > lekki`) nie jest potrzebny po stronie bota.
 - **Priorytety przy kilku akcjach w jednej decyzji:** atak > blok > skok > ruch. Atak ma pierwszeństwo przed ruchem (4.3) i przed blokiem; blok oznacza stanie w miejscu (2.4), więc wyklucza skok i ruch.
-- Wciśnięcia `skok` i ataków przechodzą przez **bufor wejścia ~5 kl.** (4.3) — tak samo jak u gracza. Wciśnięcie w trakcie recovery wykona się zaraz po nim.
+- Wciśnięcia `skok` i ataków przechodzą przez **bufor wejścia 5 kl.** (4.3) — tak samo jak u gracza. Wciśnięcie w trakcie recovery wykona się zaraz po nim.
 - Akcje niemożliwe w danym stanie (np. blok w powietrzu, atak w hitstunie) są **ignorowane przez grę**, tak jak u gracza. Polityka nie dostaje maski akcji.
 
 ### 6.3 Nagroda i koniec epizodu
@@ -491,6 +496,8 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 | 2026-12-19 | Do otwartych pytań (11) trafiają wartości i zasady z prototypu systemu walki, których GDD jeszcze nie opisuje. Do czasu decyzji obowiązują w kodzie jako punkt startowy (`game/walka_config.gd`). |
 | 2026-12-23 | Hitstop wchodzi do v1 (2.7), wcześniej był odłożony do v2: lekki 4, mocny 9, chwyt 6, blok 3 kl. Odrzut mocnego ok. 48 → 132 px. |
 | 2026-12-23 | Lekki: recovery 8 → 12 kl., odrzut ok. 8 → 28 px, bo spam lekkim był przy ścianie nie do przerwania (6.3.3, E7). Rozmiar obserwacji i akcji się nie zmienia, więc kontrakt zostaje w wersji 1; `MAX_VX` (6.2.2) wynosi teraz 22 px/kl. Modeli sprzed tej zmiany nie ma. |
+| 2026-12-23 | Przyjęte wartości z prototypu walki, wcześniej w otwartych pytaniach: chwyt (hitstun 14, recovery po trafieniu 12 kl., odrzut ok. 17 px), wymiary hitboxów, odrzut przy bloku, bufor wejścia 5 kl., zasięg ataków w skoku. |
+| 2026-12-23 | Stałe z 6.2.2 mają wartości i jedno miejsce w kodzie (`game/walka_config.gd`). Kontrakt zostaje w wersji 1: obserwacje i akcje się nie zmieniły, a modeli jeszcze nie ma. |
 
 ## 11. Otwarte pytania
 
@@ -501,11 +508,3 @@ Grafika pracuje równolegle od początku (styl, arena na podstawie zdjęcia, szk
 - [ ] Filary designu (propozycja: zrozumiałe w 10 s / śmieszne od pierwszej chwili / bot jest gwiazdą / trenowalne)
 - [ ] Sterowanie przeciwnikiem przez zamrożony model w self-play — do zbadania technicznie
 - [ ] Kto odpowiada za integrację Godot RL Agents
-- [ ] **Wartości ataków spoza tabeli 2.3** (propozycja z prototypu, `game/walka_config.gd`):
-  - hitstun chwytu: 14 kl.;
-  - recovery chwytu po trafieniu: 12 kl. (tabela podaje tylko 25 kl. przy pudle);
-  - odrzut chwytu: 7,2 px/kl. w pierwszej klatce, potem −2 na klatkę, czyli przesunięcie rywala o ok. 17 px;
-  - hitbox (szerokość × wysokość, przed postacią, górna połowa ciała): lekki 56×48, mocny 74×64, chwyt 44×56 px; hurtbox = całe ciało 60×120 px.
-- [ ] **Odrzut przy bloku** — prototyp daje połowę odrzutu ciosu w czasie blockstunu. Czy blok ma w ogóle odpychać?
-- [ ] **Bufor wejścia** — prototyp pamięta wciśnięty atak i skok przez 5 kl., więc atak wciśnięty pod koniec recovery wychodzi sam. Nowa mechanika: czy ją przyjmujemy i ile klatek? Dotyczy też bota, bo decyduje co 4 kl. (6.2).
-- [ ] **Ataki w skoku a wysokość** — przy obecnych hitboxach cios w powietrzu trafia stojącego rywala dopiero, gdy atakujący jest najwyżej ok. 60 px nad nim (szczyt skoku: 171 px). Czy to wystarcza?
