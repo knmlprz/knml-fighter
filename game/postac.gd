@@ -112,7 +112,7 @@ func _physics_process(_delta: float) -> void:
 
 	_krok_maszyny_walki()
 
-	var klatki_na_s: float = Engine.physics_ticks_per_second
+	var klatki_na_s: float = WalkaConfig.TICK_HZ
 	velocity /= klatki_na_s
 
 	var ruch_x: float = 0.0
