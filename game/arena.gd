@@ -94,13 +94,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2:
 				gracz.zadaj_obrazenia(TESTOWE_OBRAZENIA)
 			KEY_3:
-				var trzy_sekundy: int = 3 * Engine.physics_ticks_per_second
+				var trzy_sekundy: int = 3 * WalkaConfig.TICK_HZ
 				pozostale_klatki = min(pozostale_klatki, trzy_sekundy)
 				hud.ustaw_czas(pobierz_pozostaly_czas())
 
 # Jedna funkcja resetu wywoływana z gry i z kodu (np. przy resecie epizodu w M2).
 func resetuj_runde() -> void:
-	var klatki_na_s: int = Engine.physics_ticks_per_second
+	var klatki_na_s: int = WalkaConfig.TICK_HZ
 	stan_rundy = StanRundy.WALKA
 	ostatni_zwyciezca = Zwyciezca.BRAK
 	ostatni_powod = PowodKonca.BRAK
@@ -126,13 +126,13 @@ func resetuj_runde() -> void:
 func _rozpocznij_dogrywke() -> void:
 	# Walka toczy się dalej bez resetu HP i pozycji — timer przełącza się na 15 s (GDD 2.6).
 	czy_dogrywka = true
-	pozostale_klatki = int(round(WalkaConfig.DOGRYWKA_T * Engine.physics_ticks_per_second))
+	pozostale_klatki = int(round(WalkaConfig.DOGRYWKA_T * WalkaConfig.TICK_HZ))
 	hud.ustaw_czas(pobierz_pozostaly_czas())
 	hud.ustaw_dogrywke(true)
 	dogrywka_rozpoczeta.emit()
 
 func pobierz_pozostaly_czas() -> float:
-	return float(pozostale_klatki) / float(Engine.physics_ticks_per_second)
+	return float(pozostale_klatki) / float(WalkaConfig.TICK_HZ)
 
 func pobierz_znormalizowany_czas() -> float:
 	return clampf(pobierz_pozostaly_czas() / WalkaConfig.ROUND_T, 0.0, 1.0)
@@ -188,7 +188,7 @@ func _zakoncz_runde(zwyciezca: Zwyciezca, powod: PowodKonca) -> void:
 	rywal.sterowanie_aktywne = false
 
 	if auto_reset_po_rundzie:
-		klatki_do_auto_resetu = int(round(AUTO_RESET_T * Engine.physics_ticks_per_second))
+		klatki_do_auto_resetu = int(round(AUTO_RESET_T * WalkaConfig.TICK_HZ))
 	else:
 		klatki_do_auto_resetu = 0
 
@@ -209,7 +209,7 @@ func _sformatuj_zwyciezce(zwyciezca: Zwyciezca) -> String:
 
 func _sformatuj_komunikat_resetu() -> String:
 	if auto_reset_po_rundzie and klatki_do_auto_resetu > 0:
-		var sekundy: int = int(ceil(float(klatki_do_auto_resetu) / float(Engine.physics_ticks_per_second)))
+		var sekundy: int = int(ceil(float(klatki_do_auto_resetu) / float(WalkaConfig.TICK_HZ)))
 		return "Nowa runda za %d s (R / Spacja — od razu)" % sekundy
 	return "Wciśnij R lub Spację, aby zresetować rundę"
 

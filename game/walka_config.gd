@@ -3,6 +3,7 @@ extends RefCounted
 
 # Wspólne stałe gry i RL (GDD 6.2.2) — jedyne miejsce, w którym są zdefiniowane. Mechanika,
 # obserwacje i nagroda mają czytać je stąd. Zmiana wartości wymaga ponownego treningu bota.
+const TICK_HZ: int = 60               # klatki gry na sekundę (GDD 2.7), nie Engine.physics_ticks_per_second: tę wartość zmienia speedup treningu
 const HP_MAX: int = 100
 const ROUND_T: float = 40.0          # s
 const DOGRYWKA_T: float = 15.0       # s (GDD 2.6)
