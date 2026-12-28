@@ -1,8 +1,5 @@
 extends Node2D
 
-# Wspólne stałe czasu rundy i dogrywki (GDD 1, 2.6, 6.2.2) — jedno źródło prawdy dla gry i RL.
-const ROUND_T: float = 40.0
-const DOGRYWKA_T: float = 15.0
 const AUTO_RESET_T: float = 3.0
 const TESTOWE_OBRAZENIA: int = 25
 
@@ -45,7 +42,23 @@ func _ready() -> void:
 	gracz.otrzymano_obrazenia.connect(_na_obrazeniach_gracza)
 	rywal.otrzymano_obrazenia.connect(_na_obrazeniach_rywala)
 
+	_sprawdz_wymiary()
 	resetuj_runde()
+
+# Wymiary w scenach muszą zgadzać się ze stałymi, bo z nich liczone są obserwacje bota (GDD 6.2.2).
+func _sprawdz_wymiary() -> void:
+	var lewa := $ScianaLewa/CollisionShape2D as CollisionShape2D
+	var prawa := $ScianaPrawa/CollisionShape2D as CollisionShape2D
+	var szerokosc: float = (
+		(prawa.global_position.x - prawa.shape.get_rect().size.x * 0.5)
+		- (lewa.global_position.x + lewa.shape.get_rect().size.x * 0.5)
+	)
+	if not is_equal_approx(szerokosc, WalkaConfig.ARENA_W):
+		push_error("Arena ma szerokość %.1f px, a WalkaConfig.ARENA_W = %.1f" % [szerokosc, WalkaConfig.ARENA_W])
+	for postac in [gracz, rywal]:
+		var pushbox: Vector2 = postac.get_node("CollisionShape2D").shape.get_rect().size
+		if not pushbox.is_equal_approx(Vector2(WalkaConfig.PUSH_W, WalkaConfig.POSTAC_H)):
+			push_error("Pushbox %s ma wymiary %s, inne niż w WalkaConfig" % [postac.name, pushbox])
 
 func _physics_process(_delta: float) -> void:
 	if stan_rundy == StanRundy.WALKA:
@@ -92,7 +105,7 @@ func resetuj_runde() -> void:
 	ostatni_zwyciezca = Zwyciezca.BRAK
 	ostatni_powod = PowodKonca.BRAK
 	czy_dogrywka = false
-	pozostale_klatki = int(round(ROUND_T * klatki_na_s))
+	pozostale_klatki = int(round(WalkaConfig.ROUND_T * klatki_na_s))
 	klatki_do_auto_resetu = 0
 	zadane_obrazenia_gracza = 0
 	zadane_obrazenia_rywala = 0
@@ -101,8 +114,8 @@ func resetuj_runde() -> void:
 	rywal.resetuj(_pozycja_startowa_rywala, -1)
 
 	hud.ustaw_imiona(gracz.imie, rywal.imie)
-	hud.ustaw_hp_gracza(gracz.hp, gracz.HP_MAX)
-	hud.ustaw_hp_rywala(rywal.hp, rywal.HP_MAX)
+	hud.ustaw_hp_gracza(gracz.hp, WalkaConfig.HP_MAX)
+	hud.ustaw_hp_rywala(rywal.hp, WalkaConfig.HP_MAX)
 	hud.ustaw_czas(pobierz_pozostaly_czas())
 	hud.ustaw_dogrywke(false)
 	hud.ukryj_koniec_rundy()
@@ -113,7 +126,7 @@ func resetuj_runde() -> void:
 func _rozpocznij_dogrywke() -> void:
 	# Walka toczy się dalej bez resetu HP i pozycji — timer przełącza się na 15 s (GDD 2.6).
 	czy_dogrywka = true
-	pozostale_klatki = int(round(DOGRYWKA_T * Engine.physics_ticks_per_second))
+	pozostale_klatki = int(round(WalkaConfig.DOGRYWKA_T * Engine.physics_ticks_per_second))
 	hud.ustaw_czas(pobierz_pozostaly_czas())
 	hud.ustaw_dogrywke(true)
 	dogrywka_rozpoczeta.emit()
@@ -122,7 +135,7 @@ func pobierz_pozostaly_czas() -> float:
 	return float(pozostale_klatki) / float(Engine.physics_ticks_per_second)
 
 func pobierz_znormalizowany_czas() -> float:
-	return clampf(pobierz_pozostaly_czas() / ROUND_T, 0.0, 1.0)
+	return clampf(pobierz_pozostaly_czas() / WalkaConfig.ROUND_T, 0.0, 1.0)
 
 func _krok_walki() -> void:
 	# Sprawdzenie KO (GDD 2.6) — oba HP sprawdzane na jednej klatce dla obsługi podwójnego KO.
