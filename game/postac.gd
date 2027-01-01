@@ -23,6 +23,7 @@ signal otrzymano_obrazenia(ilosc: int)
 
 @export var imie: String = "Postać"
 @export var steruje_bot: bool = false
+@export var steruje_rl: bool = false
 @export var tryb_bota: TrybBota = TrybBota.BOT_SKRYPTOWY
 # Interwały (w klatkach przy 60 Hz) dla trybów testowych worka
 @export var interwal_ataku_bota_kl: int = 30
@@ -44,6 +45,7 @@ var przycisk_blok: bool = false
 var zwrot: int = 1
 # Bot skryptowy (game/bot_skryptowy.gd), tworzony przy pierwszym użyciu
 var _bot = null
+var _kontroler_rl: AIController2D = null
 var w_powietrzu_blokada_ruchu: bool = false
 var predkosc_w_powietrzu_x: float = 0.0
 
@@ -96,11 +98,12 @@ func _physics_process(_delta: float) -> void:
 		_zglos_koniec_klatki()
 		return
 
-	if steruje_bot:
+	if steruje_rl:
+		_aktualizuj_rl()
+	elif steruje_bot:
 		_aktualizuj_bota()
 	else:
 		_czytaj_klawiature()
-
 	var swieze_bufory: Dictionary = _zapisz_wejscia_do_bufora()
 
 	# Hitstop: stoją fazy, ruch i odliczanie bufora, ale nowe wciśnięcia są zapamiętywane —
@@ -424,6 +427,8 @@ func resetuj(pozycja_startowa: Vector2, zwrot_startowy: int = 0) -> void:
 	hp = WalkaConfig.HP_MAX
 	if _bot != null:
 		_bot.resetuj()
+	if _kontroler_rl != null and _kontroler_rl.has_method("wyczysc_akcje"):
+		_kontroler_rl.wyczysc_akcje()
 	w_powietrzu_blokada_ruchu = false
 	predkosc_w_powietrzu_x = 0.0
 	odrzut_klatki_x = 0.0
@@ -466,6 +471,16 @@ func _aktualizuj_bota() -> void:
 	if _bot == null:
 		_bot = load("res://game/bot_skryptowy.gd").new(ziarno_bota)
 	_bot.steruj(self)
+func _aktualizuj_rl() -> void:
+	if _kontroler_rl == null:
+		for dziecko in get_children():
+			if dziecko is AIController2D and dziecko.has_method("zastosuj_przyciski"):
+				_kontroler_rl = dziecko
+				break
+	if _kontroler_rl != null:
+		_kontroler_rl.zastosuj_przyciski(self)
+	else:
+		_wyzeruj_przyciski()
 
 func _aktualizuj_zwrot_na_ziemi() -> void:
 	if not is_on_floor():
