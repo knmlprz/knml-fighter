@@ -12,6 +12,7 @@ const PUSH_W: float = 60.0           # px, szerokość pushboxa (postac.tscn)
 const FRAMES_N: int = 30             # normalizacja liczby klatek stanu
 const PROMILE_MAX: int = 3           # GDD 2.5, w MVP nieużywane
 const W_WIN: float = 1.0             # nagroda za wynik rundy (GDD 6.3.2)
+const ACTION_REPEAT: int = 4          # decyzja bota co 4 klatki = 15 decyzji/s (GDD 6.2.1)
 
 # Ruch w pikselach na klatkę (GDD 2.7), stały tick 60 Hz
 const PREDKOSC_CHODU: float = 8.0    # cała arena w ~125 kl. ≈ 2 s
